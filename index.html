@@ -433,6 +433,17 @@
   #owner-login{margin-top:6px;}
   #owner-login input{margin-top:8px;}
   #owner-login button{margin-top:10px;}
+
+  /* welcome-back note for returning customers */
+  #welcome-note{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+    background:rgba(201,162,39,0.14); border:1px solid var(--gold); border-radius:5px; padding:12px 14px; margin-top:10px;
+    font-family:'Inter',sans-serif; font-size:0.9rem; color:var(--cream);}
+  #welcome-note[hidden]{display:none;}
+  #welcome-note .welcome-text{flex:1 1 220px; min-width:0;}
+  #welcome-note .welcome-actions{display:flex; gap:8px; flex-wrap:wrap;}
+  #welcome-note button{font-family:'Space Mono',monospace; font-size:0.75rem; padding:8px 14px; border-radius:4px;
+    border:1px solid rgba(241,233,216,0.4); background:transparent; color:var(--cream); cursor:pointer;}
+  #welcome-note button:hover{border-color:var(--gold); color:var(--gold-bright);}
 </style>
 </head>
 <body>
@@ -463,6 +474,7 @@
     <div class="whoami" id="whoami" style="display:none;"></div>
   </header>
   <div id="load-note" class="backup-banner" hidden></div>
+  <div id="welcome-note" hidden></div>
 
   <nav class="tabs">
     <button data-tab="browse" class="active">Browse</button>
@@ -508,6 +520,8 @@
   let browseDisplayCount = 40;
   let buyerContactValue = '';
   let lastListingsLoadedAt = 0;
+  let returning = false;   // came straight back in with a remembered name
+  let cartNote = '';       // explains cards that left the cart while the customer was away
   // Box / location from the last card listed on this device, so the next card starts with it filled in.
   let lastLocation = (function(){ try{ return localStorage.getItem('binder-last-location') || ''; }catch(e){ return ''; } })();
 
@@ -685,10 +699,53 @@
       cart = raw ? JSON.parse(raw) : [];
     }catch(e){ cart = []; }
     if(!Array.isArray(cart)) cart = [];
-    pruneCart();
+    const dropped = pruneCart();
+    if(dropped.length){ cartNote = describeDropped(dropped); saveCart(); }
   }
+  // Removes cards that are no longer available and says why. Does nothing if the cards never loaded,
+  // so a bad connection can't empty someone's cart.
   function pruneCart(){
-    cart = cart.filter(id => listings.some(l => l.id === id && l.status === 'available'));
+    if(!lastListingsLoadedAt) return [];
+    const kept = [], dropped = [];
+    cart.forEach(id => {
+      const l = listings.find(x => x.id === id);
+      if(l && l.status === 'available') kept.push(id);
+      else dropped.push(l ? 'reserved' : 'gone');
+    });
+    cart = kept;
+    return dropped;
+  }
+  function describeDropped(dropped){
+    const gone = dropped.filter(d => d === 'gone').length;
+    const reserved = dropped.filter(d => d === 'reserved').length;
+    const parts = [];
+    if(gone) parts.push(`${gone} ${gone === 1 ? 'card was' : 'cards were'} sold or taken off the table`);
+    if(reserved) parts.push(`${reserved} ${reserved === 1 ? 'card is' : 'cards are'} now reserved for another buyer`);
+    return `Since you were last here, ${parts.join(' and ')}, so ${dropped.length === 1 ? 'it was' : 'they were'} removed from your cart.`;
+  }
+
+  // The friendly note at the top for returning customers.
+  function renderWelcomeNote(){
+    const el = $('#welcome-note');
+    if(!el) return;
+    const lines = [];
+    if(returning && cart.length > 0) lines.push(`Welcome back, ${escapeHtml(currentUser)}. Your cart still has ${cart.length} ${cart.length === 1 ? 'card' : 'cards'}.`);
+    if(cartNote) lines.push(escapeHtml(cartNote));
+    if(isOwner || lines.length === 0){ el.hidden = true; el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="welcome-text">${lines.join(' ')}</div>
+      <div class="welcome-actions">
+        ${cart.length > 0 ? '<button type="button" id="welcome-cart-btn">View cart</button>' : ''}
+        <button type="button" id="welcome-dismiss-btn">Dismiss</button>
+      </div>`;
+    el.hidden = false;
+    const cartBtn = $('#welcome-cart-btn');
+    if(cartBtn) cartBtn.addEventListener('click', () => $('nav.tabs button[data-tab="cart"]').click());
+    $('#welcome-dismiss-btn').addEventListener('click', clearWelcomeNote);
+  }
+  function clearWelcomeNote(){
+    returning = false;
+    cartNote = '';
+    renderWelcomeNote();
   }
   async function saveCart(){
     try{ localStorage.setItem(cartStorageKey(), JSON.stringify(cart)); return true; }
@@ -750,6 +807,7 @@
     else loadCart();
     renderWhoami();
     renderAll();
+    renderWelcomeNote();
   }
 
   function renderWhoami(){
@@ -762,8 +820,11 @@
         location.reload();
       });
     }else{
-      whoami.innerHTML = `Sitting in as <strong style="color:var(--gold-bright)">${escapeHtml(currentUser)}</strong> <button id="switch-btn">switch</button>`;
-      $('#switch-btn').addEventListener('click', () => { location.reload(); });
+      whoami.innerHTML = `Sitting in as <strong style="color:var(--gold-bright)">${escapeHtml(currentUser)}</strong> <button id="switch-btn">not you?</button>`;
+      $('#switch-btn').addEventListener('click', () => {
+        try{ localStorage.removeItem('binder-name'); }catch(e){ /* optional */ }
+        location.reload();
+      });
     }
   }
 
@@ -793,7 +854,7 @@
       $('#view-orders').style.display = activeTab === 'orders' ? 'block' : 'none';
       $('#view-sold').style.display = activeTab === 'sold' ? 'block' : 'none';
       if(activeTab === 'sell') renderSell();
-      if(activeTab === 'cart') renderCart();
+      if(activeTab === 'cart'){ clearWelcomeNote(); renderCart(); }
       if(activeTab === 'orders') renderOrders();
       if(activeTab === 'sold') renderSoldHistory();
     });
@@ -1060,6 +1121,8 @@
 
   async function addToCart(id){
     if(cart.includes(id)) return;
+    returning = false;
+    renderWelcomeNote();
     cart.push(id);
     updateCartCount();
     renderBrowse();
@@ -1983,14 +2046,20 @@
     if(Date.now() - lastListingsLoadedAt < 120000) return;
     if(activeTab === 'sell') return; // never disturb a form in progress
     await loadListings();
-    if(!isOwner) pruneCart();
+    if(!isOwner){
+      const dropped = pruneCart();
+      if(dropped.length){ cartNote = describeDropped(dropped); await saveCart(); }
+    }
     renderBrowse();
     updateCartCount();
+    renderWelcomeNote();
     if(activeTab === 'cart') renderCart();
   });
 
   (async function init(){
-    try{ const saved = localStorage.getItem('binder-name'); if(saved) $('#gate-input').value = saved; }catch(e){ /* optional */ }
+    let saved = '';
+    try{ saved = localStorage.getItem('binder-name') || ''; }catch(e){ /* optional */ }
+    if(saved) $('#gate-input').value = saved;
     if(sb){
       try{
         const { data } = await sb.auth.getSession();
@@ -2001,6 +2070,13 @@
           return;
         }
       }catch(e){ /* fall through to the welcome screen */ }
+    }
+    if(saved && /^[a-zA-Z0-9_\- ]{2,24}$/.test(saved)){
+      // A returning customer goes straight to the cards.
+      currentUser = saved;
+      returning = true;
+      await enterApp();
+      return;
     }
     $('#gate-input').focus();
   })();
