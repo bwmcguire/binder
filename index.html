@@ -1,0 +1,2010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binder</title>
+<meta name="theme-color" content="#1B3E33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Binder">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --felt:#1B3E33;
+    --felt-dark:#12281F;
+    --felt-light:#234A3C;
+    --cream:#F1E9D8;
+    --cream-dim:#E4DAC3;
+    --ink:#201C16;
+    --ink-soft:#5A5344;
+    --gold:#C9A227;
+    --gold-bright:#E0BB3E;
+    --clay:#B4552F;
+    --slab-tint:#E4EDE9;
+    --danger:#A6402F;
+  }
+
+  *{box-sizing:border-box;}
+  html{font-size:112.5%; -webkit-text-size-adjust:100%;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at top, var(--felt-light) 0%, var(--felt) 45%, var(--felt-dark) 100%);
+    font-family:'Inter',sans-serif;
+    color:var(--cream);
+    min-height:100vh;
+  }
+
+  /* subtle felt texture */
+  .felt-texture{
+    position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+    opacity:0.6;
+  }
+
+  .app{position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:0 20px 80px;}
+
+  /* HEADER */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:28px 0 18px; border-bottom:1px solid rgba(241,233,216,0.15);
+    margin-bottom:8px;
+  }
+  .brand{display:flex; align-items:baseline; gap:10px;}
+  .brand h1{
+    font-family:'Fraunces', serif; font-weight:700; font-size:2rem; letter-spacing:0.5px;
+    margin:0; color:var(--cream);
+  }
+  .brand .tag{
+    font-family:'Space Mono', monospace; font-size:0.65rem; letter-spacing:2px;
+    color:var(--gold-bright); text-transform:uppercase; border:1px solid var(--gold);
+    padding:2px 7px; border-radius:2px;
+  }
+  .whoami{font-family:'Space Mono',monospace; font-size:0.78rem; color:var(--cream-dim); display:flex; align-items:center; gap:10px;}
+  .whoami button{
+    background:none; border:1px solid rgba(241,233,216,0.3); color:var(--cream-dim);
+    font-family:'Space Mono',monospace; font-size:0.7rem; padding:4px 9px; border-radius:3px; cursor:pointer;
+  }
+  .whoami button:hover{border-color:var(--gold); color:var(--gold-bright);}
+  .owner-pill{
+    font-family:'Space Mono',monospace; font-size:0.65rem; letter-spacing:1px; text-transform:uppercase;
+    background:var(--gold); color:var(--ink); padding:3px 8px; border-radius:9px;
+  }
+  .owner-unlock-form{display:flex; gap:6px; align-items:center;}
+  .owner-unlock-form input{
+    font-family:'Space Mono',monospace; font-size:0.72rem; padding:5px 8px; border-radius:3px;
+    border:1px solid rgba(241,233,216,0.3); background:rgba(241,233,216,0.08); color:var(--cream); width:110px;
+  }
+  .owner-unlock-form input::placeholder{color:rgba(241,233,216,0.4);}
+
+  /* NAV TABS */
+  nav.tabs{display:flex; gap:4px; margin:18px 0 26px;}
+  nav.tabs button{
+    font-family:'Space Mono', monospace; font-size:0.78rem; letter-spacing:1px; text-transform:uppercase;
+    background:transparent; border:none; color:var(--cream-dim);
+    padding:10px 16px; cursor:pointer; border-bottom:2px solid transparent;
+    transition:color .15s, border-color .15s;
+  }
+  nav.tabs button:hover{color:var(--cream);}
+  nav.tabs button.active{color:var(--gold-bright); border-bottom-color:var(--gold);}
+  nav.tabs .count{
+    display:inline-block; margin-left:6px; background:var(--clay); color:var(--cream);
+    font-size:0.65rem; padding:1px 6px; border-radius:9px;
+  }
+
+  /* LOGIN GATE */
+  .gate{
+    position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at center, var(--felt-light) 0%, var(--felt-dark) 100%);
+  }
+  .gate-card{
+    background:var(--cream); color:var(--ink); width:340px; max-width:90vw;
+    padding:36px 30px; border-radius:6px; box-shadow:0 30px 60px rgba(0,0,0,0.45);
+    text-align:center;
+  }
+  .gate-card h2{font-family:'Fraunces',serif; font-size:1.6rem; margin:0 0 6px;}
+  .gate-card p{font-family:'Inter',sans-serif; font-size:0.85rem; color:var(--ink-soft); margin:0 0 22px;}
+  .gate-card input{
+    width:100%; padding:11px 12px; font-family:'Space Mono',monospace; font-size:0.9rem;
+    border:1px solid #c9bfa2; border-radius:4px; margin-bottom:14px; background:#fff; color:var(--ink);
+  }
+  .gate-card button{
+    width:100%; padding:12px; background:var(--felt); color:var(--cream); border:none;
+    font-family:'Space Mono',monospace; letter-spacing:1px; text-transform:uppercase; font-size:0.8rem;
+    border-radius:4px; cursor:pointer;
+  }
+  .gate-card button:hover{background:var(--felt-dark);}
+  .gate-error{color:var(--danger); font-size:0.78rem; font-family:'Space Mono',monospace; margin-top:8px; min-height:14px;}
+
+  .total-count{
+    font-family:'Space Mono',monospace; font-size:0.78rem; letter-spacing:0.5px; color:var(--gold-bright);
+    margin-bottom:10px;
+  }
+  .search-input{
+    width:100%; max-width:100%; padding:11px 14px; margin-bottom:12px; font-family:'Inter',sans-serif;
+    font-size:0.9rem; background:var(--felt-light); border:1px solid rgba(241,233,216,0.25); border-radius:6px;
+    color:var(--cream);
+  }
+  .search-input::placeholder{color:rgba(241,233,216,0.4);}
+  .search-input:focus{outline:none; border-color:var(--gold);}
+  .load-more-btn{
+    display:block; margin:24px auto 0; padding:11px 24px; background:transparent; border:1px solid var(--gold);
+    color:var(--gold-bright); font-family:'Space Mono',monospace; font-size:0.75rem; letter-spacing:1px;
+    text-transform:uppercase; border-radius:5px; cursor:pointer;
+  }
+  .load-more-btn:hover{background:rgba(201,162,39,0.12);}
+  /* BINDER GRID */
+  .filter-bar{
+    display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px;
+  }
+  .filter-bar select{
+    font-family:'Space Mono',monospace; font-size:0.75rem; padding:8px 10px; border-radius:5px;
+    border:1px solid rgba(241,233,216,0.25); background:var(--felt-light); color:var(--cream);
+    cursor:pointer;
+  }
+  .filter-bar select:hover{border-color:var(--gold);}
+  .filter-bar #filter-clear{
+    font-family:'Space Mono',monospace; font-size:0.7rem; letter-spacing:0.5px; text-transform:uppercase;
+    padding:8px 12px; border-radius:5px; border:1px solid var(--clay); background:transparent; color:var(--clay);
+    cursor:pointer;
+  }
+  .filter-bar #filter-clear:hover{background:rgba(180,85,47,0.12);}
+  .binder-grid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(230px,1fr)); gap:22px;
+  }
+  .empty-state{
+    grid-column:1/-1; text-align:center; padding:70px 20px; color:var(--cream-dim);
+    font-family:'Fraunces',serif; font-size:1.15rem; border:1px dashed rgba(241,233,216,0.25); border-radius:8px;
+  }
+  .empty-state .sub{display:block; font-family:'Inter',sans-serif; font-size:0.85rem; margin-top:8px; color:rgba(241,233,216,0.55);}
+
+  /* SLAB CARD — signature component */
+  .slab{
+    background:var(--slab-tint); border-radius:10px; overflow:hidden;
+    box-shadow:0 10px 24px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.4);
+    display:flex; flex-direction:column;
+    transition:transform .15s ease;
+  }
+  .slab:hover{transform:translateY(-3px);}
+  .slab-photo{
+    background:#0e0e0e; height:200px; display:flex; align-items:center; justify-content:center; position:relative;
+    overflow:hidden;
+  }
+  .slab-photo img{width:100%; height:100%; object-fit:contain; display:block;}
+  .slab-photo .noimg{color:#555; font-family:'Space Mono',monospace; font-size:0.7rem; text-align:center; padding:0 20px;}
+  .slab-photo .yours-badge{
+    position:absolute; top:8px; left:8px; background:var(--clay); color:#fff;
+    font-family:'Space Mono',monospace; font-size:0.6rem; padding:2px 7px; border-radius:3px; letter-spacing:1px;
+  }
+  .slab-photo .pending-badge{
+    position:absolute; inset:0; background:rgba(20,20,20,0.72); display:flex; align-items:center; justify-content:center;
+    font-family:'Space Mono',monospace; color:var(--gold-bright); font-size:0.72rem; letter-spacing:2px; text-transform:uppercase;
+  }
+  .slab-label{
+    background:var(--cream); padding:12px 14px 14px; border-top:3px solid var(--gold); flex:1; display:flex; flex-direction:column;
+  }
+  .slab-meta{
+    font-family:'Space Mono',monospace; font-size:0.68rem; color:var(--ink-soft); letter-spacing:0.5px;
+    text-transform:uppercase; display:flex; justify-content:space-between; margin-bottom:6px;
+  }
+  .slab-player{font-family:'Fraunces',serif; font-weight:600; font-size:1.15rem; color:var(--ink); line-height:1.15; margin-bottom:8px;}
+  .slab-bottom{display:flex; align-items:center; justify-content:space-between; margin-top:auto;}
+  .slab-cond{
+    font-family:'Space Mono',monospace; font-size:0.65rem; background:var(--felt); color:var(--cream);
+    padding:3px 8px; border-radius:9px; letter-spacing:0.5px;
+  }
+  .slab-price{font-family:'Space Mono',monospace; font-weight:700; color:var(--clay); font-size:1.05rem;}
+  .slab-seller{font-family:'Inter',sans-serif; font-size:0.72rem; color:var(--ink-soft); margin-top:6px;}
+  .slab-buyer{font-family:'Inter',sans-serif; font-size:0.72rem; color:var(--clay); margin-top:2px; font-weight:600;}
+  .slab-location{font-family:'Space Mono',monospace; font-size:0.68rem; color:var(--ink-soft); margin-top:2px;}
+  .slab-badges{display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;}
+  .badge-pill{
+    font-family:'Space Mono',monospace; font-size:0.62rem; letter-spacing:1px; font-weight:700;
+    color:var(--ink); background:linear-gradient(135deg, var(--gold-bright), var(--gold));
+    padding:2px 7px; border-radius:3px;
+  }
+  .slab-actions{padding:10px 14px 14px; background:var(--cream);}
+  .slab-actions button{
+    width:100%; padding:9px; border:none; border-radius:5px; cursor:pointer;
+    font-family:'Space Mono',monospace; font-size:0.72rem; letter-spacing:1px; text-transform:uppercase;
+    background:var(--felt); color:var(--cream);
+  }
+  .slab-actions button:hover{background:var(--felt-dark);}
+  .slab-actions button:disabled{background:#bdb9ad; cursor:not-allowed;}
+  .owner-actions{display:flex; gap:8px;}
+  .owner-actions button{flex:1;}
+  .owner-actions button[data-delete]{background:transparent; border:1px solid var(--danger); color:var(--danger);}
+  .owner-actions button[data-delete]:hover{background:rgba(166,64,47,0.1);}
+  .owner-actions button.confirm-delete{background:var(--danger) !important; color:#fff; border-color:var(--danger);}
+
+  /* ORDERS */
+  .sold-summary{
+    font-family:'Fraunces',serif; font-size:1.2rem; color:var(--gold-bright); margin-bottom:16px; max-width:640px;
+  }
+  .order-list{display:flex; flex-direction:column; gap:12px; max-width:640px;}
+  .order-card{background:var(--slab-tint); border-radius:8px; overflow:hidden;}
+  .order-summary{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 16px; cursor:pointer;
+  }
+  .order-buyer{font-family:'Fraunces',serif; font-weight:600; color:var(--ink); font-size:1.05rem;}
+  .order-locs{font-family:'Space Mono',monospace; font-size:0.72rem; font-weight:700; color:var(--clay); margin-top:4px;}
+  .order-item-loc{font-family:'Space Mono',monospace; font-size:0.72rem; font-weight:700; color:var(--clay); margin-top:2px;}
+  .order-meta{font-family:'Space Mono',monospace; font-size:0.68rem; color:var(--ink-soft); margin-top:3px;}
+  .order-pref-badge{
+    font-family:'Space Mono',monospace; font-size:0.62rem; letter-spacing:1px; text-transform:uppercase;
+    background:var(--felt); color:var(--cream); padding:3px 9px; border-radius:9px; flex-shrink:0;
+  }
+  .order-detail{padding:0 16px 16px; border-top:1px solid rgba(0,0,0,0.08);}
+  .order-item{display:flex; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid rgba(0,0,0,0.06);}
+  .order-item:last-of-type{border-bottom:none;}
+  .order-item img{width:48px; height:48px; object-fit:contain; border-radius:5px; background:#111;}
+  .order-item-info{flex:1;}
+  .order-item-info .name{font-family:'Fraunces',serif; color:var(--ink); font-weight:600; font-size:0.92rem;}
+  .order-item-info .sub{font-family:'Space Mono',monospace; font-size:0.65rem; color:var(--ink-soft); margin-top:2px;}
+  .order-contact{
+    font-family:'Inter',sans-serif; font-size:0.85rem; color:var(--ink); margin:12px 0; padding:10px 12px;
+    background:rgba(201,162,39,0.15); border-radius:5px;
+  }
+  .archive-btn{
+    width:100%; padding:10px; border:1px solid var(--danger); background:transparent; color:var(--danger);
+    font-family:'Space Mono',monospace; font-size:0.7rem; letter-spacing:1px; text-transform:uppercase;
+    border-radius:5px; cursor:pointer;
+  }
+  .archive-btn:hover{background:rgba(166,64,47,0.1);}
+  .archive-btn.confirm-delete{background:var(--danger); color:#fff;}
+
+  .sold-tag{
+    font-family:'Space Mono',monospace; font-size:0.6rem; letter-spacing:1px; background:var(--felt); color:var(--cream);
+    padding:2px 7px; border-radius:9px; vertical-align:middle;
+  }
+  .sold-note{font-family:'Inter',sans-serif; font-size:0.82rem; color:var(--felt); font-weight:600; margin:10px 0;}
+  .complete-btn{
+    width:100%; padding:10px; border:none; background:var(--felt); color:var(--cream); margin-top:6px;
+    font-family:'Space Mono',monospace; font-size:0.7rem; letter-spacing:1px; text-transform:uppercase;
+    border-radius:5px; cursor:pointer;
+  }
+  .complete-btn:hover{background:var(--felt-dark);}
+  .complete-btn.confirm-delete{background:var(--danger); color:#fff;}
+  .add-item-toggle{
+    width:100%; padding:9px; border:1px dashed rgba(0,0,0,0.25); background:transparent; color:var(--ink-soft);
+    font-family:'Space Mono',monospace; font-size:0.68rem; letter-spacing:1px; text-transform:uppercase;
+    border-radius:5px; cursor:pointer; margin:10px 0 4px;
+  }
+  .add-item-toggle:hover{border-color:var(--gold);}
+  .add-item-picker{display:flex; gap:8px; margin-bottom:10px;}
+  .add-item-picker select{
+    flex:1; padding:8px 9px; font-family:'Inter',sans-serif; font-size:0.85rem; border-radius:4px;
+    border:1px solid rgba(0,0,0,0.15); background:#fff; color:var(--ink);
+  }
+  .add-item-confirm-btn{
+    padding:8px 16px; background:var(--gold); color:var(--ink); border:none; border-radius:4px; cursor:pointer;
+    font-family:'Space Mono',monospace; font-size:0.7rem; font-weight:700; letter-spacing:1px; text-transform:uppercase;
+  }
+  .add-item-confirm-btn:hover{background:var(--gold-bright);}
+  .reopen-btn{margin-top:8px; background:var(--clay) !important;}
+  .copy-last-btn{
+    display:block; width:100%; margin-bottom:16px; padding:11px; background:rgba(201,162,39,0.15);
+    border:1px solid var(--gold); color:var(--gold-bright); border-radius:5px; cursor:pointer;
+    font-family:'Space Mono',monospace; font-size:0.74rem; letter-spacing:0.5px; text-transform:uppercase;
+  }
+  .copy-last-btn:hover{background:rgba(201,162,39,0.28);}
+  .edit-banner{
+    background:rgba(201,162,39,0.15); border:1px solid var(--gold); border-radius:5px; padding:8px 12px;
+    font-family:'Space Mono',monospace; font-size:0.75rem; color:var(--cream); margin-bottom:14px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .cancel-edit-btn{
+    background:none; border:1px solid rgba(241,233,216,0.4); color:var(--cream); font-family:'Space Mono',monospace;
+    font-size:0.68rem; padding:4px 9px; border-radius:3px; cursor:pointer; text-transform:uppercase; letter-spacing:0.5px;
+  }
+  .cancel-edit-btn:hover{border-color:var(--gold); color:var(--gold-bright);}
+
+  /* SELL FORM */
+  .sell-wrap{display:flex; gap:34px; flex-wrap:wrap;}
+  .sell-form{flex:1; min-width:280px; max-width:420px;}
+  .sell-form label{
+    display:block; font-family:'Space Mono',monospace; font-size:0.68rem; letter-spacing:1px; text-transform:uppercase;
+    color:var(--cream-dim); margin:16px 0 6px;
+  }
+  .sell-form label:first-of-type{margin-top:0;}
+  .sell-form input, .sell-form select{
+    width:100%; padding:10px 11px; font-family:'Inter',sans-serif; font-size:0.9rem;
+    background:var(--cream); border:1px solid rgba(0,0,0,0.15); border-radius:4px; color:var(--ink);
+  }
+  .row2{display:flex; gap:12px;}
+  .row2 > div{flex:1;}
+  .hint-sub{font-family:'Inter',sans-serif; font-size:0.72rem; color:rgba(241,233,216,0.5);}
+  .damage-note{
+    font-family:'Inter',sans-serif; font-style:italic; font-size:0.75rem; color:var(--clay); margin-top:4px;
+  }
+  .photo-drop{
+    border:2px dashed rgba(241,233,216,0.3); border-radius:8px; padding:22px; text-align:center;
+    cursor:pointer; margin-top:6px; transition:border-color .15s;
+  }
+  .photo-drop:hover{border-color:var(--gold);}
+  .photo-drop img{max-width:100%; max-height:220px; border-radius:6px; display:block; margin:0 auto; object-fit:contain;}
+  .photo-drop .hint{font-family:'Space Mono',monospace; font-size:0.72rem; color:var(--cream-dim);}
+  .attr-toggles{display:flex; gap:8px; margin-top:6px;}
+  .attr-btn{
+    flex:1; padding:9px 6px; border:1px solid rgba(241,233,216,0.3); border-radius:5px; background:transparent;
+    color:var(--cream-dim); font-family:'Space Mono',monospace; font-size:0.72rem; letter-spacing:1px;
+    text-transform:uppercase; cursor:pointer; transition:all .12s;
+  }
+  .attr-btn:hover{border-color:var(--gold);}
+  .attr-btn.active{background:var(--gold); border-color:var(--gold); color:var(--ink); font-weight:700;}
+  .sell-submit{
+    margin-top:22px; width:100%; padding:13px; background:var(--gold); color:var(--ink); border:none;
+    font-family:'Space Mono',monospace; font-weight:700; letter-spacing:1px; text-transform:uppercase; font-size:0.8rem;
+    border-radius:5px; cursor:pointer;
+  }
+  .sell-submit:hover{background:var(--gold-bright);}
+  .sell-submit:disabled{opacity:0.5; cursor:not-allowed;}
+  .sell-note{font-family:'Inter',sans-serif; font-size:0.8rem; color:var(--cream-dim); max-width:300px; line-height:1.6;}
+  .sell-note h3{font-family:'Fraunces',serif; color:var(--cream); font-size:1.1rem; margin-bottom:8px;}
+  .backup-btn{
+    display:block; width:100%; margin-top:10px; padding:10px; background:transparent;
+    border:1px solid rgba(241,233,216,0.35); color:var(--cream); border-radius:5px; cursor:pointer;
+    font-family:'Space Mono',monospace; font-size:0.7rem; letter-spacing:1px; text-transform:uppercase;
+  }
+  .backup-btn:hover{border-color:var(--gold); color:var(--gold-bright);}
+  .backup-banner{
+    background:rgba(180,85,47,0.18); border:1px solid var(--clay); border-radius:5px; padding:10px 12px;
+    font-family:'Inter',sans-serif; font-size:0.82rem; color:var(--cream); margin-top:10px;
+  }
+  .form-msg{font-family:'Space Mono',monospace; font-size:0.75rem; margin-top:12px; min-height:16px;}
+  .form-msg.ok{color:#7FBF9E;}
+  .form-msg.err{color:#E28D77;}
+
+  /* CART */
+  .cart-list{display:flex; flex-direction:column; gap:12px; max-width:640px;}
+  .cart-row{
+    display:flex; gap:14px; align-items:center; background:var(--slab-tint); border-radius:8px; padding:10px 14px;
+  }
+  .cart-row img{width:56px; height:56px; object-fit:contain; border-radius:5px; background:#111;}
+  .cart-row .noimg-sm{width:56px; height:56px; border-radius:5px; background:#111; flex-shrink:0;}
+  .cart-info{flex:1;}
+  .cart-info .name{font-family:'Fraunces',serif; color:var(--ink); font-weight:600;}
+  .cart-info .sub{font-family:'Space Mono',monospace; font-size:0.68rem; color:var(--ink-soft); margin-top:2px;}
+  .cart-price{font-family:'Space Mono',monospace; font-weight:700; color:var(--clay);}
+  .cart-remove{
+    background:none; border:none; color:var(--danger); font-family:'Space Mono',monospace; font-size:0.68rem;
+    cursor:pointer; text-decoration:underline; padding:0;
+  }
+  .cart-total{
+    display:flex; justify-content:space-between; align-items:center; max-width:640px; margin-top:20px;
+    padding-top:16px; border-top:1px solid rgba(241,233,216,0.2);
+  }
+  .cart-total .label{font-family:'Space Mono',monospace; letter-spacing:1px; text-transform:uppercase; font-size:0.8rem; color:var(--cream-dim);}
+  .cart-total .amount{font-family:'Fraunces',serif; font-size:1.7rem; color:var(--gold-bright);}
+  .checkout-btn{
+    margin-top:16px; padding:13px 22px; background:var(--clay); color:#fff; border:none; border-radius:5px;
+    font-family:'Space Mono',monospace; letter-spacing:1px; text-transform:uppercase; font-size:0.8rem; cursor:pointer;
+    max-width:640px; width:100%;
+  }
+  .checkout-btn:hover{background:#973F22;}
+  .checkout-btn:disabled{opacity:0.4; cursor:not-allowed;}
+
+  .confirm-panel{
+    max-width:640px; background:var(--slab-tint); border-radius:8px; padding:22px; margin-top:18px;
+    border-left:4px solid var(--gold);
+  }
+  .confirm-panel h3{font-family:'Fraunces',serif; color:var(--ink); margin:0 0 10px;}
+  .confirm-panel p{font-family:'Inter',sans-serif; font-size:0.85rem; color:var(--ink-soft); margin:4px 0;}
+
+  .loading-msg{font-family:'Space Mono',monospace; color:var(--cream-dim); font-size:0.8rem; padding:30px 0; text-align:center;}
+
+  @media (max-width:600px){
+    .app{padding:0 14px 60px;}
+    header{flex-wrap:wrap; gap:10px; padding:20px 0 14px;}
+    .brand h1{font-size:1.5rem;}
+    .whoami{flex-wrap:wrap; font-size:0.72rem; width:100%;}
+    .owner-unlock-form input{width:100px;}
+    nav.tabs{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+    nav.tabs button{padding:10px 12px; font-size:0.72rem; white-space:nowrap;}
+    .binder-grid{grid-template-columns:1fr 1fr; gap:12px;}
+    .slab-photo{height:150px;}
+    .slab-player{font-size:1rem;}
+    .sell-wrap{flex-direction:column; gap:20px;}
+    .sell-form{max-width:100%;}
+    .sell-note{max-width:100%;}
+    .row2{flex-direction:column; gap:0;}
+    .photo-drop{padding:16px 8px;}
+    .cart-row{flex-wrap:wrap;}
+    .attr-btn{padding:12px 6px; font-size:0.68rem;}
+    .checkout-btn, .sell-submit{padding:15px;}
+  }
+  @media (max-width:380px){
+    .binder-grid{grid-template-columns:1fr;}
+  }
+
+  /* owner login on the welcome card */
+  .gate-card .link-btn{background:none; border:none; box-shadow:none; color:var(--ink-soft); text-decoration:underline; font-family:'Inter',sans-serif; font-size:0.8rem; letter-spacing:0; text-transform:none; width:auto; padding:8px 4px; margin-top:6px;}
+  .gate-card .link-btn:hover{background:none; color:var(--felt);}
+  #owner-login{margin-top:6px;}
+  #owner-login input{margin-top:8px;}
+  #owner-login button{margin-top:10px;}
+</style>
+</head>
+<body>
+<div class="felt-texture"></div>
+
+<div id="gate" class="gate">
+  <div class="gate-card">
+    <h2>Welcome to Binder</h2>
+    <p>Enter a name to browse what's for sale and build a cart to send over.</p>
+    <input id="gate-input" type="text" placeholder="e.g. griffey_collector" maxlength="24" autocomplete="nickname" />
+    <button id="gate-btn">Pull up a chair</button>
+    <div class="gate-error" id="gate-error"></div>
+    <button type="button" class="link-btn" id="owner-toggle">Owner login</button>
+    <div id="owner-login" style="display:none;">
+      <input id="owner-email" type="email" placeholder="Email" autocomplete="username">
+      <input id="owner-password" type="password" placeholder="Password" autocomplete="current-password">
+      <button type="button" id="owner-signin-btn">Sign in</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>Binder</h1>
+      <span class="tag">est. table talk</span>
+    </div>
+    <div class="whoami" id="whoami" style="display:none;"></div>
+  </header>
+  <div id="load-note" class="backup-banner" hidden></div>
+
+  <nav class="tabs">
+    <button data-tab="browse" class="active">Browse</button>
+    <button data-tab="sell" id="tab-sell" style="display:none;">Sell a Card</button>
+    <button data-tab="orders" id="tab-orders" style="display:none;">Pending Orders <span class="count" id="orders-count" style="display:none;">0</span></button>
+    <button data-tab="sold" id="tab-sold" style="display:none;">Sold History</button>
+    <button data-tab="cart">Cart <span class="count" id="cart-count" style="display:none;">0</span></button>
+  </nav>
+
+  <section id="view-browse"></section>
+  <section id="view-sell" style="display:none;"></section>
+  <section id="view-cart" style="display:none;"></section>
+  <section id="view-orders" style="display:none;"></section>
+  <section id="view-sold" style="display:none;"></section>
+</div>
+
+<script>
+(function(){
+  const CFG = window.BINDER_CONFIG || {};
+  const BUCKET = 'card-photos';
+  let sb = null;
+  try{
+    if(window.supabase && CFG.url && CFG.key) sb = window.supabase.createClient(CFG.url, CFG.key);
+  }catch(e){ sb = null; }
+
+  let currentUser = null;
+  let isOwner = false;
+  let sellerName = 'Owner';
+  let listings = [];
+  let cart = []; // listing ids in this visitor's cart, kept in this browser only
+  let orders = [];
+  let soldHistory = [];
+  let backupTracker = { lastBackupAt: 0 };
+  let activeTab = 'browse';
+  let pendingPhotoFront = null; // photo shown in the sell form: an existing URL or a local preview
+  let pendingPhotoBlob = null;  // a newly chosen photo waiting to be uploaded
+  let selectedAttrs = { auto:false, mem:false, numbered:false };
+  let contactPref = 'text'; // 'text' | 'email' | 'messenger'
+  let browseFilters = { year: '', player: '', box: '', auto: '', mem: '' };
+  let browseSearch = '';
+  let browseSort = 'newest';
+  let browsePageSize = 40;
+  let browseDisplayCount = 40;
+  let buyerContactValue = '';
+  let lastListingsLoadedAt = 0;
+  // Box / location from the last card listed on this device, so the next card starts with it filled in.
+  let lastLocation = (function(){ try{ return localStorage.getItem('binder-last-location') || ''; }catch(e){ return ''; } })();
+
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $all = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  // ---------- storage (Supabase) ----------
+  let lastStorageError = '';
+  function recordErr(e){ lastStorageError = (e && e.message) ? e.message : String(e); }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function showLoadNote(text){
+    const el = $('#load-note');
+    if(!el) return;
+    if(text){ el.textContent = text; el.hidden = false; }
+    else { el.hidden = true; }
+  }
+
+  // Runs a Supabase call that resolves { data, error }. Retries briefly on transient failures.
+  async function sbCall(fn, retries = 2){
+    if(!sb) throw new Error('Binder is not connected to its database.');
+    for(let attempt = 0; ; attempt++){
+      let res;
+      try{ res = await fn(); }catch(e){ res = { error: e }; }
+      if(!res.error) return res.data;
+      if(attempt >= retries) throw res.error;
+      await sleep(400 * (attempt + 1));
+    }
+  }
+
+  async function fetchAll(table, cols, orderCols){
+    const out = [];
+    const PAGE = 1000;
+    for(let from = 0; ; from += PAGE){
+      const rows = await sbCall(() => {
+        let q = sb.from(table).select(cols);
+        orderCols.forEach(c => { q = q.order(c, { ascending: true }); });
+        return q.range(from, from + PAGE - 1);
+      });
+      rows.forEach(r => out.push(r));
+      if(table === 'listings') showLoadNote(`Loading cards… ${out.length}`);
+      if(rows.length < PAGE) break;
+    }
+    return out;
+  }
+
+  // Photos live in storage; a card holds only the photo's address.
+  function dataUrlToBlob(dataUrl){
+    const parts = dataUrl.split(',');
+    const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+    const bin = atob(parts[1]);
+    const arr = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+  async function uploadPhoto(listingId, blob){
+    const path = `${listingId}-${Date.now().toString(36)}.jpg`;
+    await sbCall(() => sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true }));
+    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+  function photoPathFromUrl(url){
+    const m = String(url || '').match(/\/card-photos\/([^?]+)$/);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  async function removePhoto(url){
+    const p = photoPathFromUrl(url);
+    if(!p) return;
+    try{ await sb.storage.from(BUCKET).remove([p]); }catch(e){ /* a leftover photo is harmless */ }
+  }
+
+  // ----- cards
+  function rowToListing(r){ return { ...(r.data || {}), id: r.id, status: r.status, createdAt: Number(r.created_at) }; }
+  function listingToRow(l){
+    const { id, status, createdAt, buyer, buyerContact, photo, ...rest } = l;
+    return { id, status: status || 'available', created_at: createdAt || Date.now(), data: rest };
+  }
+  function pickSellerName(){
+    const counts = {};
+    listings.forEach(l => { if(l.seller) counts[l.seller] = (counts[l.seller] || 0) + 1; });
+    const top = Object.entries(counts).sort((a,b) => b[1] - a[1])[0];
+    return top ? top[0] : 'Owner';
+  }
+
+  async function loadListings(){
+    if(!sb){ listings = []; return; }
+    try{
+      const rows = await fetchAll('listings', 'id,status,created_at,data', ['created_at', 'id']);
+      listings = rows.map(rowToListing);
+      lastListingsLoadedAt = Date.now();
+      showLoadNote('');
+    }catch(e){
+      recordErr(e);
+      showLoadNote(`Couldn't load the cards just now. Reload to try again.${lastStorageError ? ' (' + lastStorageError + ')' : ''}`);
+    }
+    if(isOwner) await attachBuyers();
+  }
+  async function attachBuyers(){
+    try{
+      const rows = await fetchAll('listing_buyers', 'listing_id,buyer,buyer_contact', ['listing_id']);
+      const byId = {};
+      rows.forEach(r => { byId[r.listing_id] = r; });
+      listings.forEach(l => {
+        const b = byId[l.id];
+        if(b && l.status === 'pending'){ l.buyer = b.buyer; l.buyerContact = b.buyer_contact; }
+      });
+    }catch(e){ recordErr(e); }
+  }
+  // Owner only. Saves the card and, while it is pending, who asked for it.
+  async function saveListing(l){
+    await sbCall(() => sb.from('listings').upsert(listingToRow(l)));
+    if(l.status === 'pending' && l.buyer){
+      await sbCall(() => sb.from('listing_buyers').upsert({ listing_id: l.id, buyer: l.buyer, buyer_contact: l.buyerContact || '' }));
+    }else{
+      await sbCall(() => sb.from('listing_buyers').delete().eq('listing_id', l.id));
+    }
+  }
+
+  // ----- orders
+  function normalizeOrder(r){
+    const d = r.data || {};
+    const bc = r.buyer_contact || '';
+    const idx = bc.indexOf(': ');
+    const label = d.contactPrefLabel || (idx > 0 ? bc.slice(0, idx) : 'Contact');
+    const value = d.contactValue || (idx > 0 ? bc.slice(idx + 2) : bc);
+    const items = (d.items || []).map(i => ({ ...i, listingId: i.listingId || i.id }));
+    const total = (d.total != null) ? Number(d.total) : items.reduce((sum, i) => sum + Number(i.price || 0), 0);
+    return { ...d, id: r.id, buyer: r.buyer, createdAt: Number(r.created_at), contactPrefLabel: label, contactPref: d.contactPref || label.toLowerCase(), contactValue: value, items, total };
+  }
+  function orderToRow(o){
+    const { id, buyer, createdAt, ...rest } = o;
+    return { id, created_at: createdAt || Date.now(), buyer, buyer_contact: `${o.contactPrefLabel || o.contactPref || 'Contact'}: ${o.contactValue || ''}`, data: rest };
+  }
+  async function loadOrders(){
+    try{
+      const rows = await fetchAll('orders', 'id,created_at,buyer,buyer_contact,data', ['created_at', 'id']);
+      orders = rows.map(normalizeOrder);
+    }catch(e){ recordErr(e); orders = []; }
+  }
+  async function saveOrder(o){
+    try{ await sbCall(() => sb.from('orders').upsert(orderToRow(o))); return true; }
+    catch(e){ recordErr(e); return false; }
+  }
+
+  // ----- sold history
+  async function loadSoldHistory(){
+    try{
+      const rows = await fetchAll('sold_history', 'id,sold_at,data', ['sold_at', 'id']);
+      soldHistory = rows.map(r => ({ ...(r.data || {}), id: r.id, soldAt: Number(r.sold_at) }));
+    }catch(e){ recordErr(e); soldHistory = []; }
+  }
+  async function saveSold(x){
+    const { id, soldAt, ...rest } = x;
+    try{ await sbCall(() => sb.from('sold_history').upsert({ id, sold_at: soldAt || Date.now(), data: rest })); return true; }
+    catch(e){ recordErr(e); return false; }
+  }
+
+  // ----- backup reminder
+  async function loadBackupTracker(){
+    backupTracker = { lastBackupAt: 0 };
+    try{
+      const row = await sbCall(() => sb.from('meta').select('value').eq('key', 'backup-tracker').maybeSingle());
+      if(row && row.value) backupTracker = row.value;
+    }catch(e){ recordErr(e); }
+  }
+  async function saveBackupTracker(){
+    try{ await sbCall(() => sb.from('meta').upsert({ key: 'backup-tracker', value: backupTracker })); return true; }
+    catch(e){ recordErr(e); return false; }
+  }
+
+  // ----- the visitor's cart lives in their own browser
+  function cartStorageKey(){ return 'binder-cart-' + String(currentUser || '').toLowerCase(); }
+  function loadCart(){
+    try{
+      const raw = localStorage.getItem(cartStorageKey());
+      cart = raw ? JSON.parse(raw) : [];
+    }catch(e){ cart = []; }
+    if(!Array.isArray(cart)) cart = [];
+    pruneCart();
+  }
+  function pruneCart(){
+    cart = cart.filter(id => listings.some(l => l.id === id && l.status === 'available'));
+  }
+  async function saveCart(){
+    try{ localStorage.setItem(cartStorageKey(), JSON.stringify(cart)); return true; }
+    catch(e){ return false; }
+  }
+
+  // ---------- login ----------
+  $('#gate-btn').addEventListener('click', doLogin);
+  $('#gate-input').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+  $('#owner-toggle').addEventListener('click', () => {
+    const box = $('#owner-login');
+    const show = box.style.display === 'none';
+    box.style.display = show ? 'block' : 'none';
+    if(show) $('#owner-email').focus();
+  });
+  $('#owner-signin-btn').addEventListener('click', ownerSignIn);
+  $('#owner-password').addEventListener('keydown', e => { if(e.key === 'Enter') ownerSignIn(); });
+
+  async function doLogin(){
+    const val = $('#gate-input').value.trim();
+    if(!val){ $('#gate-error').textContent = 'Enter a name to continue.'; return; }
+    if(!/^[a-zA-Z0-9_\- ]{2,24}$/.test(val)){ $('#gate-error').textContent = 'Letters, numbers, spaces, _ or - only.'; return; }
+    currentUser = val;
+    try{ localStorage.setItem('binder-name', val); }catch(e){ /* optional convenience */ }
+    await enterApp();
+  }
+
+  async function ownerSignIn(){
+    const err = $('#gate-error');
+    err.textContent = '';
+    const email = $('#owner-email').value.trim();
+    const password = $('#owner-password').value;
+    if(!email || !password){ err.textContent = 'Enter your email and password.'; return; }
+    if(!sb){ err.textContent = "Binder can't reach its database right now."; return; }
+    const btn = $('#owner-signin-btn');
+    btn.disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    btn.disabled = false;
+    if(error){ err.textContent = "That email and password weren't accepted."; return; }
+    isOwner = true;
+    showOwnerTabs();
+    await enterApp();
+  }
+
+  function showOwnerTabs(){
+    $('#tab-sell').style.display = 'inline-block';
+    $('#tab-orders').style.display = 'inline-block';
+    $('#tab-sold').style.display = 'inline-block';
+    $('nav.tabs button[data-tab="cart"]').style.display = 'none';
+  }
+
+  async function enterApp(){
+    $('#gate').style.display = 'none';
+    if(!sb) showLoadNote("Binder can't reach its database right now. Check your connection and reload.");
+    const loads = [loadListings()];
+    if(isOwner && sb) loads.push(loadOrders(), loadSoldHistory(), loadBackupTracker());
+    await Promise.all(loads);
+    if(isOwner){ sellerName = pickSellerName(); currentUser = sellerName; }
+    else loadCart();
+    renderWhoami();
+    renderAll();
+  }
+
+  function renderWhoami(){
+    const whoami = $('#whoami');
+    whoami.style.display = 'flex';
+    if(isOwner){
+      whoami.innerHTML = `Signed in as <strong style="color:var(--gold-bright)">${escapeHtml(currentUser)}</strong> <span class="owner-pill">Owner</span> <button id="switch-btn">sign out</button>`;
+      $('#switch-btn').addEventListener('click', async () => {
+        try{ await sb.auth.signOut(); }catch(e){ /* reload either way */ }
+        location.reload();
+      });
+    }else{
+      whoami.innerHTML = `Sitting in as <strong style="color:var(--gold-bright)">${escapeHtml(currentUser)}</strong> <button id="switch-btn">switch</button>`;
+      $('#switch-btn').addEventListener('click', () => { location.reload(); });
+    }
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function escapeAttr(val){
+    return String(val)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  // ---------- tabs ----------
+  $all('nav.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if((btn.dataset.tab === 'sell' || btn.dataset.tab === 'orders' || btn.dataset.tab === 'sold') && !isOwner) return;
+      activeTab = btn.dataset.tab;
+      $all('nav.tabs button').forEach(b => b.classList.toggle('active', b === btn));
+      $('#view-browse').style.display = activeTab === 'browse' ? 'block' : 'none';
+      $('#view-sell').style.display = activeTab === 'sell' ? 'block' : 'none';
+      $('#view-cart').style.display = activeTab === 'cart' ? 'block' : 'none';
+      $('#view-orders').style.display = activeTab === 'orders' ? 'block' : 'none';
+      $('#view-sold').style.display = activeTab === 'sold' ? 'block' : 'none';
+      if(activeTab === 'sell') renderSell();
+      if(activeTab === 'cart') renderCart();
+      if(activeTab === 'orders') renderOrders();
+      if(activeTab === 'sold') renderSoldHistory();
+    });
+  });
+
+  function renderAll(){
+    renderBrowse();
+    renderSell();
+    renderCart();
+    renderOrders();
+    renderSoldHistory();
+    updateCartCount();
+  }
+
+  function updateCartCount(){
+    const el = $('#cart-count');
+    if(cart.length > 0){ el.style.display = 'inline-block'; el.textContent = cart.length; }
+    else { el.style.display = 'none'; }
+  }
+
+  // ---------- browse ----------
+  function renderBrowse(){
+    const root = $('#view-browse');
+    if(listings.length === 0){
+      root.innerHTML = `<div class="binder-grid"><div class="empty-state">The table's empty.<span class="sub">Nothing's been listed yet — check back soon.</span></div></div>`;
+      return;
+    }
+
+    const years = [...new Set(listings.map(l => String(l.year)))].sort((a,b) => b - a);
+    const players = [...new Set(listings.map(l => l.player))].sort((a,b) => a.localeCompare(b));
+    const boxes = [...new Set(listings.filter(l => l.location).map(l => l.location))].sort((a,b) => a.localeCompare(b));
+
+    const yearCounts = {};
+    years.forEach(y => { yearCounts[y] = listings.filter(l => String(l.year) === y).length; });
+    const playerCounts = {};
+    players.forEach(p => { playerCounts[p] = listings.filter(l => l.player === p).length; });
+    const boxCounts = {};
+    boxes.forEach(b => { boxCounts[b] = listings.filter(l => l.location === b).length; });
+
+    root.innerHTML = `
+      <div class="total-count">${listings.length.toLocaleString()} card${listings.length !== 1 ? 's' : ''} total</div>
+      <input type="text" id="browse-search" class="search-input" placeholder="Search player, brand, year, #…" value="${escapeAttr(browseSearch)}">
+      <div class="filter-bar">
+        <select id="filter-year">
+          <option value="">All years</option>
+          ${years.map(y => `<option value="${escapeAttr(y)}" ${browseFilters.year === y ? 'selected' : ''}>${escapeHtml(y)} (${yearCounts[y]})</option>`).join('')}
+        </select>
+        <select id="filter-player">
+          <option value="">All players</option>
+          ${players.map(p => `<option value="${escapeAttr(p)}" ${browseFilters.player === p ? 'selected' : ''}>${escapeHtml(p)} (${playerCounts[p]})</option>`).join('')}
+        </select>
+        ${boxes.length > 0 ? `<select id="filter-box">
+          <option value="">All boxes</option>
+          ${boxes.map(b => `<option value="${escapeAttr(b)}" ${browseFilters.box === b ? 'selected' : ''}>${escapeHtml(b)} (${boxCounts[b]})</option>`).join('')}
+        </select>` : ''}
+        <select id="filter-auto">
+          <option value="">Auto: any</option>
+          <option value="yes" ${browseFilters.auto === 'yes' ? 'selected' : ''}>Auto only</option>
+          <option value="no" ${browseFilters.auto === 'no' ? 'selected' : ''}>No auto</option>
+        </select>
+        <select id="filter-mem">
+          <option value="">Mem: any</option>
+          <option value="yes" ${browseFilters.mem === 'yes' ? 'selected' : ''}>Mem only</option>
+          <option value="no" ${browseFilters.mem === 'no' ? 'selected' : ''}>No mem</option>
+        </select>
+        <select id="filter-sort">
+          <option value="newest" ${browseSort === 'newest' ? 'selected' : ''}>Newest first</option>
+          <option value="price-low" ${browseSort === 'price-low' ? 'selected' : ''}>Price: low to high</option>
+          <option value="price-high" ${browseSort === 'price-high' ? 'selected' : ''}>Price: high to low</option>
+          <option value="player-az" ${browseSort === 'player-az' ? 'selected' : ''}>Player: A–Z</option>
+        </select>
+        ${(browseFilters.year || browseFilters.player || browseFilters.box || browseFilters.auto || browseFilters.mem || browseSearch)
+          ? `<button type="button" id="filter-clear">Clear filters</button>` : ''}
+      </div>
+      <div id="browse-grid-container"></div>
+    `;
+
+    $('#browse-search').addEventListener('input', e => {
+      browseSearch = e.target.value;
+      browseDisplayCount = browsePageSize;
+      updateBrowseGrid();
+      const clearBtnShouldShow = !!(browseFilters.year || browseFilters.player || browseFilters.box || browseFilters.auto || browseFilters.mem || browseSearch);
+      const clearBtn = $('#filter-clear');
+      if(clearBtnShouldShow && !clearBtn){
+        $('.filter-bar').insertAdjacentHTML('beforeend', `<button type="button" id="filter-clear">Clear filters</button>`);
+        $('#filter-clear').addEventListener('click', clearAllBrowseFilters);
+      }else if(!clearBtnShouldShow && clearBtn){
+        clearBtn.remove();
+      }
+    });
+    $('#filter-year').addEventListener('change', e => { browseFilters.year = e.target.value; browseDisplayCount = browsePageSize; renderBrowse(); });
+    $('#filter-player').addEventListener('change', e => { browseFilters.player = e.target.value; browseDisplayCount = browsePageSize; renderBrowse(); });
+    if($('#filter-box')){
+      $('#filter-box').addEventListener('change', e => { browseFilters.box = e.target.value; browseDisplayCount = browsePageSize; renderBrowse(); });
+    }
+    $('#filter-auto').addEventListener('change', e => { browseFilters.auto = e.target.value; browseDisplayCount = browsePageSize; renderBrowse(); });
+    $('#filter-mem').addEventListener('change', e => { browseFilters.mem = e.target.value; browseDisplayCount = browsePageSize; renderBrowse(); });
+    $('#filter-sort').addEventListener('change', e => { browseSort = e.target.value; updateBrowseGrid(); });
+    if($('#filter-clear')){
+      $('#filter-clear').addEventListener('click', clearAllBrowseFilters);
+    }
+
+    updateBrowseGrid();
+  }
+
+  function clearAllBrowseFilters(){
+    browseFilters = { year:'', player:'', box:'', auto:'', mem:'' };
+    browseSearch = '';
+    browseDisplayCount = browsePageSize;
+    renderBrowse();
+  }
+
+  function getFilteredSortedListings(){
+    const search = browseSearch.trim().toLowerCase();
+    const filtered = listings.filter(l => {
+      if(browseFilters.year && String(l.year) !== browseFilters.year) return false;
+      if(browseFilters.player && l.player !== browseFilters.player) return false;
+      if(browseFilters.box && l.location !== browseFilters.box) return false;
+      if(browseFilters.auto === 'yes' && !l.isAuto) return false;
+      if(browseFilters.auto === 'no' && l.isAuto) return false;
+      if(browseFilters.mem === 'yes' && !l.isMem) return false;
+      if(browseFilters.mem === 'no' && l.isMem) return false;
+      if(search){
+        const haystack = `${l.player} ${l.brand} ${l.year} ${l.number}`.toLowerCase();
+        if(!haystack.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const sorters = {
+      'newest': (a,b) => b.createdAt - a.createdAt,
+      'price-low': (a,b) => Number(a.price) - Number(b.price),
+      'price-high': (a,b) => Number(b.price) - Number(a.price),
+      'player-az': (a,b) => a.player.localeCompare(b.player)
+    };
+    return [...filtered].sort(sorters[browseSort] || sorters.newest);
+  }
+
+  function updateBrowseGrid(){
+    const container = $('#browse-grid-container');
+    if(!container) return;
+    const results = getFilteredSortedListings();
+
+    if(results.length === 0){
+      container.innerHTML = `<div class="binder-grid"><div class="empty-state">No cards match those filters.<span class="sub">Try clearing a filter or search term.</span></div></div>`;
+      return;
+    }
+
+    const toShow = results.slice(0, browseDisplayCount);
+    const hasMore = results.length > toShow.length;
+    container.innerHTML = `
+      <div class="binder-grid">${toShow.map(cardSlabHtml).join('')}</div>
+      ${hasMore ? `<button type="button" class="load-more-btn" id="load-more-btn">Load more (${results.length - toShow.length} left)</button>` : ''}
+    `;
+
+    if($('#load-more-btn')){
+      $('#load-more-btn').addEventListener('click', () => {
+        browseDisplayCount += browsePageSize;
+        updateBrowseGrid();
+      });
+    }
+
+    $all('.slab-actions button[data-add]').forEach(btn => {
+      btn.addEventListener('click', () => addToCart(btn.dataset.add));
+    });
+    $all('[data-edit]').forEach(btn => {
+      btn.addEventListener('click', () => goToSellTabForEdit(btn.dataset.edit));
+    });
+    $all('[data-delete]').forEach(btn => {
+      btn.addEventListener('click', () => handleDeleteClick(btn.dataset.delete));
+    });
+    $all('[data-reopen]').forEach(btn => {
+      btn.addEventListener('click', () => reopenListing(btn.dataset.reopen));
+    });
+  }
+
+  function handleDeleteClick(id){
+    if(!pendingDeleteConfirm[id]){
+      pendingDeleteConfirm[id] = true;
+      renderBrowse();
+      setTimeout(() => { if(pendingDeleteConfirm[id]){ delete pendingDeleteConfirm[id]; renderBrowse(); } }, 4000);
+      return;
+    }
+    delete pendingDeleteConfirm[id];
+    deleteListing(id);
+  }
+
+  async function deleteListing(id){
+    const gone = listings.find(l => l.id === id);
+    try{
+      await sbCall(() => sb.from('listings').delete().eq('id', id));
+      listings = listings.filter(l => l.id !== id);
+      if(gone) removePhoto(gone.photoFront);
+    }catch(e){ recordErr(e); }
+    renderBrowse();
+  }
+
+  async function reopenListing(id){
+    const listing = listings.find(l => l.id === id);
+    if(!listing) return;
+    listing.status = 'available';
+    delete listing.buyer;
+    delete listing.buyerContact;
+    try{ await saveListing(listing); }catch(e){ recordErr(e); }
+    renderBrowse();
+  }
+
+  function goToSellTabForEdit(id){
+    activeTab = 'sell';
+    $all('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'sell'));
+    $('#view-browse').style.display = 'none';
+    $('#view-sell').style.display = 'block';
+    $('#view-cart').style.display = 'none';
+    renderSell(id);
+  }
+
+  const pendingDeleteConfirm = {}; // listing id -> true while awaiting a second confirming tap
+  let editingListingId = null; // set while the sell form is editing an existing listing
+  let lastSubmittedFields = null; // most recent NEW listing's fields (no photo), for "Copy last card"
+
+  function cardSlabHtml(l){
+    const isMine = isOwner;
+    const inCart = cart.includes(l.id);
+    const pending = l.status === 'pending';
+    const front = l.photoFront || l.photo || null; // l.photo kept for backward compatibility with older listings
+    return `
+      <div class="slab">
+        <div class="slab-photo" data-photo-id="${l.id}">
+          ${front ? `<img src="${front}" alt="${escapeHtml(l.player)} card" loading="lazy" decoding="async">` : `<div class="noimg">NO PHOTO<br>PROVIDED</div>`}
+          ${isMine ? `<div class="yours-badge">YOUR LISTING</div>` : ''}
+          ${pending ? `<div class="pending-badge">Pending sale</div>` : ''}
+        </div>
+        <div class="slab-label">
+          <div class="slab-meta"><span>${escapeHtml(String(l.year))} · ${escapeHtml(l.brand)}</span><span>#${escapeHtml(l.number)}</span></div>
+          <div class="slab-player">${escapeHtml(l.player)}</div>
+          ${(l.isAuto || l.isMem || l.numberedTo) ? `<div class="slab-badges">
+            ${l.isAuto ? '<span class="badge-pill">AUTO</span>' : ''}
+            ${l.isMem ? '<span class="badge-pill">MEM</span>' : ''}
+            ${l.numberedTo ? `<span class="badge-pill">/${escapeHtml(l.numberedTo)}</span>` : ''}
+          </div>` : ''}
+          <div class="slab-bottom">
+            <span class="slab-cond">${escapeHtml(l.condition)}</span>
+            <span class="slab-price">$${Number(l.price).toFixed(2)}</span>
+          </div>
+          ${(l.condition === 'Damaged' && l.damageNote) ? `<div class="damage-note">${escapeHtml(l.damageNote)}</div>` : ''}
+          <div class="slab-seller">Listed by ${escapeHtml(l.seller)}</div>
+          ${l.location ? `<div class="slab-location">📍 ${escapeHtml(l.location)}</div>` : ''}
+          ${(isOwner && pending && l.buyerContact) ? `<div class="slab-buyer">From ${escapeHtml(l.buyer || '')}: ${escapeHtml(l.buyerContact)}</div>` : ''}
+        </div>
+        <div class="slab-actions">
+          ${(isMine && isOwner)
+            ? `<div class="owner-actions">
+                 <button data-edit="${l.id}">Edit</button>
+                 <button data-delete="${l.id}" class="${pendingDeleteConfirm[l.id] ? 'confirm-delete' : ''}">${pendingDeleteConfirm[l.id] ? 'Tap again' : 'Delete'}</button>
+               </div>
+               ${pending ? `<button data-reopen="${l.id}" class="reopen-btn">Reopen listing</button>` : ''}`
+            : pending
+              ? `<button disabled>Pending sale</button>`
+              : `<button data-add="${l.id}" ${inCart ? 'disabled' : ''}>${inCart ? 'In cart' : 'Add to cart'}</button>`
+          }
+        </div>
+      </div>`;
+  }
+
+  async function addToCart(id){
+    if(cart.includes(id)) return;
+    cart.push(id);
+    updateCartCount();
+    renderBrowse();
+    await saveCart();
+  }
+
+  // ---------- sell ----------
+  function renderSell(editId, copySource){
+    const root = $('#view-sell');
+    if(!isOwner){
+      root.innerHTML = `<div class="binder-grid"><div class="empty-state">Owner access required.<span class="sub">Sign in with the owner login on the welcome screen.</span></div></div>`;
+      return;
+    }
+    editingListingId = editId || null;
+    const editing = editingListingId ? listings.find(l => l.id === editingListingId) : null;
+    const prefill = editing || copySource || null; // for field VALUES only -- never used for the photo
+
+    selectedAttrs = prefill
+      ? { auto: !!prefill.isAuto, mem: !!prefill.isMem, numbered: !!prefill.numberedTo }
+      : { auto:false, mem:false, numbered:false };
+    pendingPhotoFront = editing ? (editing.photoFront || editing.photo || null) : null; // copying never carries the photo over
+    pendingPhotoBlob = null;
+
+    const conditions = ['Gem Mint','Mint','Near Mint','Excellent','Good','Fair','Poor','Damaged'];
+    const currentCondition = prefill ? prefill.condition : 'Near Mint';
+    const conditionOptions = conditions.map(c => `<option ${c === currentCondition ? 'selected' : ''}>${c}</option>`).join('');
+
+    const frontPreview = pendingPhotoFront ? `<img src="${pendingPhotoFront}" alt="front preview">` : `<div class="hint">Tap to take a photo or choose one<br><span class="hint-sub">front of the card, optional</span></div>`;
+
+    root.innerHTML = `
+      <div class="sell-wrap">
+        <div class="sell-form" id="sell-form">
+          ${editing ? `<div class="edit-banner">Editing an existing listing · <button type="button" id="cancel-edit-btn" class="cancel-edit-btn">Cancel</button></div>` : ''}
+          ${(!editing && lastSubmittedFields) ? `<button type="button" class="copy-last-btn" id="copy-last-btn">📋 Fill in same as last card</button>` : ''}
+          <label>Card photo</label>
+          <div class="photo-drop" id="photo-drop-front">${frontPreview}</div>
+          <input type="file" id="photo-input-front" accept="image/*" capture="environment" style="display:none;">
+
+          <div class="row2">
+            <div>
+              <label>Year</label>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="f-year" placeholder="1989" value="${prefill ? escapeAttr(prefill.year) : ''}" required>
+            </div>
+            <div>
+              <label>Card #</label>
+              <input type="text" id="f-number" placeholder="1" value="${prefill ? escapeAttr(prefill.number) : ''}" required>
+            </div>
+          </div>
+
+          <label>Brand / set</label>
+          <input type="text" id="f-brand" placeholder="Topps, Bowman, Panini Prizm…" value="${prefill ? escapeAttr(prefill.brand) : ''}" required>
+
+          <label>Player</label>
+          <input type="text" id="f-player" placeholder="Ken Griffey Jr." value="${prefill ? escapeAttr(prefill.player) : ''}" required>
+
+          <div class="row2">
+            <div>
+              <label>Condition</label>
+              <select id="f-condition">${conditionOptions}</select>
+            </div>
+            <div>
+              <label>Price ($)</label>
+              <input type="number" id="f-price" placeholder="25.00" min="0" step="0.01" value="${prefill ? escapeAttr(prefill.price) : ''}" required>
+            </div>
+          </div>
+
+          <div id="damage-wrap" style="display:${currentCondition === 'Damaged' ? 'block' : 'none'};">
+            <label>Damage details</label>
+            <input type="text" id="f-damage" placeholder="e.g. corner ding, surface scratch, crease" value="${prefill && prefill.damageNote ? escapeAttr(prefill.damageNote) : ''}">
+          </div>
+
+          <label>Special attributes</label>
+          <div class="attr-toggles">
+            <button type="button" class="attr-btn ${selectedAttrs.auto ? 'active' : ''}" data-attr="auto">Auto</button>
+            <button type="button" class="attr-btn ${selectedAttrs.mem ? 'active' : ''}" data-attr="mem">Mem</button>
+            <button type="button" class="attr-btn ${selectedAttrs.numbered ? 'active' : ''}" data-attr="numbered">#'d</button>
+          </div>
+          <div id="numbered-wrap" style="display:${selectedAttrs.numbered ? 'block' : 'none'};">
+            <label>Print run</label>
+            <input type="text" id="f-numbered" placeholder="e.g. 299 for /299, 10 for /10" value="${prefill && prefill.numberedTo ? escapeAttr(prefill.numberedTo) : ''}">
+          </div>
+
+          <label>Box / location <span class="hint-sub">(optional, shown to everyone — like browsing a shop's box)</span></label>
+          <input type="text" id="f-location" placeholder="e.g. Box 3, Page 12" value="${prefill ? escapeAttr(prefill.location || '') : escapeAttr(lastLocation)}">
+
+          <button type="button" class="sell-submit" id="sell-submit">${editing ? 'Save changes' : 'List this card'}</button>
+          <div class="form-msg" id="sell-msg"></div>
+        </div>
+
+        <div class="sell-note">
+          <h3>How listing works</h3>
+          <p>Only you can list cards here. Once listed, anyone browsing can add it to their cart and send you their want-list — there's no real checkout, so you'll follow up directly to arrange payment and shipping.</p>
+
+          <h3 style="margin-top:22px;">Back up everything</h3>
+          <p>Your cards, orders and sold history are saved in your Binder database. A backup file is still worth having: it covers your listings, pending orders and sold history. Download one after any busy stretch and keep it somewhere safe. You can also use it to restore everything.</p>
+          <div id="backup-banner-slot"></div>
+          <button type="button" class="backup-btn" id="export-btn">Download backup (.json)</button>
+          <button type="button" class="backup-btn" id="import-btn">Restore from backup</button>
+          <input type="file" id="import-file-input" accept="application/json" style="display:none;">
+          <div class="form-msg" id="backup-msg"></div>
+
+          <h3 style="margin-top:22px;">Share at a card show</h3>
+          <p>People can scan this code, or type the address below, to open Binder. No account is needed.</p>
+          <div id="qr-code-slot" style="margin-top:14px;"></div>
+          <p style="margin-top:10px; word-break:break-all;" id="site-link-text"></p>
+        </div>
+      </div>
+    `;
+
+    $('#photo-drop-front').addEventListener('click', () => $('#photo-input-front').click());
+    $('#photo-input-front').addEventListener('change', handlePhotoSelect);
+    $('#sell-submit').addEventListener('click', handleSellSubmit);
+    $('#export-btn').addEventListener('click', exportListings);
+    $('#import-btn').addEventListener('click', () => $('#import-file-input').click());
+    $('#import-file-input').addEventListener('change', importListings);
+    $('#f-condition').addEventListener('change', () => {
+      $('#damage-wrap').style.display = $('#f-condition').value === 'Damaged' ? 'block' : 'none';
+    });
+    $all('.attr-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.attr;
+        selectedAttrs[key] = !selectedAttrs[key];
+        btn.classList.toggle('active', selectedAttrs[key]);
+        if(key === 'numbered'){
+          $('#numbered-wrap').style.display = selectedAttrs.numbered ? 'block' : 'none';
+        }
+      });
+    });
+    if($('#cancel-edit-btn')){
+      $('#cancel-edit-btn').addEventListener('click', () => {
+        editingListingId = null;
+        // go back to Browse without saving
+        activeTab = 'browse';
+        $all('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'browse'));
+        $('#view-browse').style.display = 'block';
+        $('#view-sell').style.display = 'none';
+        $('#view-cart').style.display = 'none';
+        renderBrowse();
+      });
+    }
+    if($('#copy-last-btn')){
+      $('#copy-last-btn').addEventListener('click', () => {
+        renderSell(null, lastSubmittedFields);
+      });
+    }
+    renderBackupBanner();
+    renderQrCode();
+  }
+
+  function renderBackupBanner(){
+    const slot = $('#backup-banner-slot');
+    if(!slot) return;
+    const newSince = listings.filter(l => l.createdAt > (backupTracker.lastBackupAt || 0)).length;
+    if(newSince >= 5){
+      slot.innerHTML = `<div class="backup-banner">You've added ${newSince} card${newSince !== 1 ? 's' : ''} since your last backup — download one now to be safe.</div>`;
+    }else{
+      slot.innerHTML = '';
+    }
+  }
+
+  function renderQrCode(){
+    const slot = $('#qr-code-slot');
+    if(!slot) return;
+    slot.innerHTML = '';
+    const link = location.origin + location.pathname;
+    const linkText = $('#site-link-text');
+    if(linkText) linkText.textContent = link;
+    if(typeof QRCode === 'undefined') return;
+    try{
+      new QRCode(slot, { text: link, width: 160, height: 160, colorDark: '#201C16', colorLight: '#F1E9D8' });
+    }catch(e){ /* QR generation is a nice-to-have; ignore failures */ }
+  }
+
+  function handlePhotoSelect(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev){
+      const img = new Image();
+      img.onload = function(){
+        const maxW = 640;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => {
+          if(!blob) return;
+          pendingPhotoBlob = blob;
+          pendingPhotoFront = URL.createObjectURL(blob);
+          $('#photo-drop-front').innerHTML = `<img src="${pendingPhotoFront}" alt="front preview">`;
+        }, 'image/jpeg', 0.72);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function exportListings(){
+    const backup = {
+      exportedAt: new Date().toISOString(),
+      app: 'Binder',
+      listings,
+      orders,
+      soldHistory
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `binder-backup-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    backupTracker.lastBackupAt = Date.now();
+    await saveBackupTracker();
+    renderBackupBanner();
+  }
+
+  function importListings(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    const msg = $('#backup-msg');
+    msg.textContent = '';
+    msg.className = 'form-msg';
+    const reader = new FileReader();
+    reader.onload = async function(ev){
+      try{
+        if(!isOwner) throw new Error('Sign in as the owner first.');
+        const data = JSON.parse(ev.target.result);
+        const incomingListings = (Array.isArray(data) ? data : data.listings || []).filter(l => l && l.id);
+        if(!Array.isArray(Array.isArray(data) ? data : data.listings)) throw new Error('No listings array found in that file.');
+        const incomingOrders = (Array.isArray(data.orders) ? data.orders : []).filter(o => o && o.id);
+        const incomingSold = (Array.isArray(data.soldHistory) ? data.soldHistory : []).filter(x => x && x.id);
+
+        let done = 0, failed = 0;
+        const total = incomingListings.length;
+        const progress = () => { msg.textContent = `Restoring… ${done} of ${total} cards. Keep this page open.`; };
+        progress();
+
+        let next = 0;
+        const worker = async () => {
+          while(next < total){
+            const src = incomingListings[next++];
+            try{
+              const l = { ...src };
+              let photo = l.photoFront || l.photo || null;
+              delete l.photo;
+              if(photo && String(photo).startsWith('data:')){
+                const already = listings.find(x => x.id === l.id);
+                if(already && already.photoFront && !String(already.photoFront).startsWith('data:')) photo = already.photoFront;
+                else photo = await uploadPhoto(l.id, dataUrlToBlob(photo));
+              }
+              l.photoFront = photo;
+              await saveListing(l);
+              const at = listings.findIndex(x => x.id === l.id);
+              if(at >= 0) listings[at] = l; else listings.push(l);
+            }catch(err){ failed++; recordErr(err); }
+            done++;
+            if(done % 5 === 0 || done === total) progress();
+          }
+        };
+        await Promise.all([worker(), worker(), worker(), worker()]);
+
+        // Orders keep a small snapshot of each card. Embedded photos are dropped; the live card supplies its photo.
+        let ordersFailed = 0;
+        for(const src of incomingOrders){
+          const o = normalizeOrder({
+            id: src.id, created_at: src.createdAt || Date.now(), buyer: src.buyer,
+            buyer_contact: `${src.contactPrefLabel || src.contactPref || 'Contact'}: ${src.contactValue || ''}`,
+            data: { ...src }
+          });
+          o.items = o.items.map(i => ({ ...i, photoFront: (i.photoFront && !String(i.photoFront).startsWith('data:')) ? i.photoFront : null }));
+          if(await saveOrder(o)){
+            const at = orders.findIndex(x => x.id === o.id);
+            if(at >= 0) orders[at] = o; else orders.push(o);
+          }else ordersFailed++;
+        }
+        let soldFailed = 0;
+        for(const x of incomingSold){
+          if(await saveSold(x)){
+            const at = soldHistory.findIndex(y => y.id === x.id);
+            if(at >= 0) soldHistory[at] = x; else soldHistory.push(x);
+          }else soldFailed++;
+        }
+
+        const problems = failed + ordersFailed + soldFailed;
+        if(problems === 0){
+          const parts = [`${total} card${total !== 1 ? 's' : ''}`];
+          if(incomingOrders.length) parts.push(`${incomingOrders.length} order${incomingOrders.length !== 1 ? 's' : ''}`);
+          if(incomingSold.length) parts.push(`${incomingSold.length} sold record${incomingSold.length !== 1 ? 's' : ''}`);
+          msg.textContent = `Restored ${parts.join(', ')} from backup.`;
+          msg.classList.add('ok');
+        }else{
+          msg.textContent = `Restored most of it, but ${problems} item${problems !== 1 ? 's' : ''} didn't save. Run Restore again with the same file. Anything already restored is skipped quickly.${lastStorageError ? ' (' + lastStorageError + ')' : ''}`;
+          msg.classList.add('err');
+        }
+        renderBrowse();
+        renderOrders();
+        renderSoldHistory();
+        renderBackupBanner();
+      }catch(err){
+        msg.textContent = `That file doesn't look like a valid Binder backup. (${err && err.message ? err.message : err})`;
+        msg.classList.add('err');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function resetSellFormFields(){
+    $('#f-year').value = '';
+    $('#f-number').value = '';
+    $('#f-brand').value = '';
+    $('#f-player').value = '';
+    $('#f-condition').value = 'Near Mint';
+    $('#f-price').value = '';
+    if($('#f-damage')) $('#f-damage').value = '';
+    $('#damage-wrap').style.display = 'none';
+    if($('#f-numbered')) $('#f-numbered').value = '';
+    $('#numbered-wrap').style.display = 'none';
+    if($('#f-location')) $('#f-location').value = lastLocation;
+    selectedAttrs = { auto:false, mem:false, numbered:false };
+    $all('.attr-btn').forEach(b => b.classList.remove('active'));
+    pendingPhotoFront = null;
+    pendingPhotoBlob = null;
+    $('#photo-drop-front').innerHTML = `<div class="hint">Tap to take a photo or choose one<br><span class="hint-sub">front of the card, optional</span></div>`;
+    const submitBtn = $('#sell-submit');
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'List this card';
+
+    if(lastSubmittedFields && !$('#copy-last-btn') && !editingListingId){
+      const sellForm = $('#sell-form');
+      const insertBeforeEl = sellForm.querySelector('label'); // the "Card photo" label
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy-last-btn';
+      btn.id = 'copy-last-btn';
+      btn.textContent = '📋 Fill in same as last card';
+      btn.addEventListener('click', () => renderSell(null, lastSubmittedFields));
+      sellForm.insertBefore(btn, insertBeforeEl);
+    }
+  }
+
+  async function handleSellSubmit(){
+    if(!isOwner) return;
+    const msg = $('#sell-msg');
+    msg.textContent = '';
+    msg.className = 'form-msg';
+
+    const year = $('#f-year').value.trim();
+    const number = $('#f-number').value.trim();
+    const brand = $('#f-brand').value.trim();
+    const player = $('#f-player').value.trim();
+    const condition = $('#f-condition').value;
+    const price = $('#f-price').value;
+
+    if(!year || !number || !brand || !player || !price){
+      msg.textContent = 'Fill in every field before listing.';
+      msg.classList.add('err');
+      return;
+    }
+
+    const submitBtn = $('#sell-submit');
+    const isEditing = !!editingListingId;
+    submitBtn.disabled = true;
+    submitBtn.textContent = isEditing ? 'Saving…' : 'Listing…';
+
+    const id = isEditing ? editingListingId : 'card_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+    try{
+      let photoUrl = pendingPhotoFront;
+      let uploadedNew = false;
+      if(pendingPhotoBlob){
+        photoUrl = await uploadPhoto(id, pendingPhotoBlob);
+        uploadedNew = true;
+      }else if(photoUrl && String(photoUrl).startsWith('blob:')){
+        photoUrl = null;
+      }
+
+      const fields = {
+        year, number, brand, player, condition,
+        damageNote: condition === 'Damaged' ? ($('#f-damage').value.trim() || null) : null,
+        price: Number(price),
+        photoFront: photoUrl,
+        isAuto: selectedAttrs.auto,
+        isMem: selectedAttrs.mem,
+        numberedTo: selectedAttrs.numbered ? ($('#f-numbered').value.trim() || null) : null,
+        location: $('#f-location').value.trim() || null
+      };
+
+      if(isEditing){
+        const rec = listings.find(l => l.id === editingListingId);
+        if(!rec) throw new Error('That listing no longer exists.');
+        const before = { ...rec };
+        Object.assign(rec, fields);
+        try{ await saveListing(rec); }
+        catch(e){ Object.assign(rec, before); throw e; }
+        if(uploadedNew && before.photoFront && before.photoFront !== photoUrl) removePhoto(before.photoFront);
+        editingListingId = null;
+        msg.textContent = 'Changes saved.';
+        msg.classList.add('ok');
+        activeTab = 'browse';
+        $all('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === 'browse'));
+        $('#view-browse').style.display = 'block';
+        $('#view-sell').style.display = 'none';
+        $('#view-cart').style.display = 'none';
+        renderBrowse();
+      }else{
+        const rec = { id, ...fields, seller: sellerName, status: 'available', createdAt: Date.now() };
+        await saveListing(rec);
+        listings.push(rec);
+        const { photoFront, ...fieldsNoPhoto } = fields;
+        lastSubmittedFields = fieldsNoPhoto;
+        lastLocation = fields.location || '';
+        try{ localStorage.setItem('binder-last-location', lastLocation); }catch(e){ /* optional convenience */ }
+        resetSellFormFields();
+        msg.textContent = 'Listed! Find it under Browse.';
+        msg.classList.add('ok');
+        renderBrowse();
+        renderBackupBanner();
+      }
+    }catch(e){
+      recordErr(e);
+      msg.textContent = `Something went wrong saving. Try again.${lastStorageError ? ' (' + lastStorageError + ')' : ''}`;
+      msg.classList.add('err');
+      submitBtn.disabled = false;
+      submitBtn.textContent = isEditing ? 'Save changes' : 'List this card';
+    }
+  }
+
+  // ---------- cart ----------
+  function renderCart(){
+    const root = $('#view-cart');
+    const items = cart.map(id => listings.find(l => l.id === id)).filter(Boolean);
+
+    if(items.length === 0){
+      root.innerHTML = `<div class="binder-grid"><div class="empty-state">Your cart's empty.<span class="sub">Add a card from Browse to start a deal.</span></div></div>`;
+      return;
+    }
+
+    const total = items.reduce((sum,l) => sum + Number(l.price), 0);
+    const sellers = [...new Set(items.map(l => l.seller))];
+
+    root.innerHTML = `
+      <div class="cart-list">
+        ${items.map(l => `
+          <div class="cart-row">
+            ${(l.photoFront || l.photo) ? `<img src="${l.photoFront || l.photo}" loading="lazy">` : `<div class="noimg-sm"></div>`}
+            <div class="cart-info">
+              <div class="name">${escapeHtml(l.player)}</div>
+              <div class="sub">${escapeHtml(String(l.year))} ${escapeHtml(l.brand)} #${escapeHtml(l.number)} · ${escapeHtml(l.condition)} · from ${escapeHtml(l.seller)}</div>
+            </div>
+            <div class="cart-price">$${Number(l.price).toFixed(2)}</div>
+            <button class="cart-remove" data-remove="${l.id}">Remove</button>
+          </div>
+        `).join('')}
+      </div>
+      <div class="cart-total">
+        <span class="label">Total (${items.length} card${items.length>1?'s':''})</span>
+        <span class="amount">$${total.toFixed(2)}</span>
+      </div>
+      <label style="display:block; font-family:'Space Mono',monospace; font-size:0.68rem; letter-spacing:1px; text-transform:uppercase; color:var(--cream-dim); margin:16px 0 6px;">How should the seller reach you?</label>
+      <div class="attr-toggles" id="contact-pref-toggles" style="max-width:640px;">
+        <button type="button" class="attr-btn contact-pref-btn ${contactPref === 'text' ? 'active' : ''}" data-pref="text">Text</button>
+        <button type="button" class="attr-btn contact-pref-btn ${contactPref === 'email' ? 'active' : ''}" data-pref="email">Email</button>
+        <button type="button" class="attr-btn contact-pref-btn ${contactPref === 'messenger' ? 'active' : ''}" data-pref="messenger">Messenger</button>
+      </div>
+      <input id="buyer-contact" type="text" placeholder="${contactPlaceholder(contactPref)}" value="${escapeAttr(buyerContactValue)}" style="width:100%; max-width:640px; padding:10px 11px; font-family:'Inter',sans-serif; font-size:0.9rem; background:var(--cream); border:1px solid rgba(0,0,0,0.15); border-radius:4px; color:var(--ink); margin:8px 0;">
+      <div class="form-msg" id="contact-msg"></div>
+      <button class="checkout-btn" id="checkout-btn">Reach out to seller${sellers.length>1?'s':''}</button>
+      <div id="confirm-slot"></div>
+    `;
+
+    $all('[data-remove]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        cart = cart.filter(id => id !== btn.dataset.remove);
+        updateCartCount();
+        renderCart();
+        renderBrowse();
+        await saveCart();
+      });
+    });
+    $all('.contact-pref-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        contactPref = btn.dataset.pref;
+        $all('.contact-pref-btn').forEach(b => b.classList.toggle('active', b === btn));
+        $('#buyer-contact').placeholder = contactPlaceholder(contactPref);
+      });
+    });
+    $('#buyer-contact').addEventListener('input', () => { buyerContactValue = $('#buyer-contact').value; });
+    $('#checkout-btn').addEventListener('click', handleCheckout);
+  }
+
+  function contactPlaceholder(pref){
+    if(pref === 'email') return 'Your email address';
+    if(pref === 'messenger') return 'Your Facebook name';
+    return 'Your phone number';
+  }
+
+  async function handleCheckout(){
+    const contactMsg = $('#contact-msg');
+    contactMsg.textContent = '';
+    contactMsg.className = 'form-msg';
+
+    const contactValue = $('#buyer-contact').value.trim();
+    if(!contactValue){
+      contactMsg.textContent = 'Enter how the seller can reach you before sending.';
+      contactMsg.classList.add('err');
+      return;
+    }
+
+    const prefLabel = contactPref === 'email' ? 'Email' : contactPref === 'messenger' ? 'Facebook Messenger' : 'Text';
+    const items = cart.map(id => listings.find(l => l.id === id)).filter(Boolean);
+
+    const btn = $('#checkout-btn');
+    const btnLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+
+    const buyerContact = `${prefLabel}: ${contactValue}`;
+    try{
+      // One safe call reserves the cards and records the request together.
+      await sbCall(() => sb.rpc('submit_request', { p_buyer: currentUser, p_contact: buyerContact, p_item_ids: items.map(l => l.id) }), 0);
+    }catch(e){
+      recordErr(e);
+      if(/unavailable/.test((e && e.message) || '')){
+        await loadListings();
+        pruneCart();
+        await saveCart();
+        updateCartCount();
+        renderBrowse();
+        renderCart();
+        $('#view-cart').insertAdjacentHTML('afterbegin', `<div class="form-msg err" style="margin-bottom:12px;">Some of these cards were just taken, so nothing was sent. Your cart now shows only what is still available.</div>`);
+      }else{
+        btn.disabled = false;
+        btn.textContent = btnLabel;
+        contactMsg.textContent = `Couldn't send that just now, so nothing was reserved. Check your connection and try again.${lastStorageError ? ' (' + lastStorageError + ')' : ''}`;
+        contactMsg.classList.add('err');
+      }
+      return;
+    }
+
+    const bySeller = {};
+    items.forEach(l => { (bySeller[l.seller || 'the seller'] = bySeller[l.seller || 'the seller'] || []).push(l); });
+
+    cart = [];
+    await saveCart();
+    updateCartCount();
+    buyerContactValue = '';
+    await loadListings();
+    renderBrowse();
+
+    const slot = $('#confirm-slot');
+    slot.innerHTML = `
+      <div class="confirm-panel">
+        <h3>Request sent</h3>
+        ${Object.entries(bySeller).map(([seller, cards]) => `
+          <p><strong>${escapeHtml(seller)}</strong> was notified about: ${cards.map(c => escapeHtml(c.player)).join(', ')}. They'll follow up with you via ${escapeHtml(prefLabel)} to arrange payment and shipping.</p>
+        `).join('')}
+      </div>
+    `;
+    renderCart_afterConfirm(slot);
+  }
+
+  function renderCart_afterConfirm(slot){
+    // keep the confirm panel visible even though renderCart() will be called again on tab switches
+    const observer = slot; // no-op placeholder, panel is regenerated fresh each checkout
+  }
+
+  // ---------- location + listing-order helpers (used by Pending Orders & Saved Carts) ----------
+  // Prefer the live listing (so an edited box is always current); fall back to the
+  // snapshot saved on the order for cards that have since been sold/removed.
+  function liveListingFor(item){
+    return listings.find(l => l.id === (item.listingId || item.id)) || null;
+  }
+  function itemPhoto(item){
+    const live = liveListingFor(item);
+    return (live && (live.photoFront || live.photo)) || item.photoFront || null;
+  }
+  function itemLocation(item){
+    const live = liveListingFor(item);
+    return live ? (live.location || '') : (item.location || '');
+  }
+  function itemListedAt(item){
+    const live = liveListingFor(item);
+    if(live) return live.createdAt || 0;
+    return item.listedAt || item.createdAt || 0;
+  }
+  const naturalCompare = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+  // Box first (natural order, so Box 2 comes before Box 10; no box goes last),
+  // then the order the cards were originally listed (a stand-in for photo order).
+  function compareByLocationThenListed(a, b){
+    const la = itemLocation(a), lb = itemLocation(b);
+    if(la !== lb){
+      if(!la) return 1;
+      if(!lb) return -1;
+      const c = naturalCompare(la, lb);
+      if(c !== 0) return c;
+    }
+    return itemListedAt(a) - itemListedAt(b);
+  }
+  function sortItemsForPicking(items){ return [...items].sort(compareByLocationThenListed); }
+
+  // Orders/carts are ranked by their first card to pick, then by when the order itself came in.
+  function compareGroupsForPicking(itemsA, tieA, itemsB, tieB){
+    const a = sortItemsForPicking(itemsA)[0], b = sortItemsForPicking(itemsB)[0];
+    if(a && !b) return -1;
+    if(!a && b) return 1;
+    if(a && b){
+      const c = compareByLocationThenListed(a, b);
+      if(c !== 0) return c;
+    }
+    return tieA - tieB;
+  }
+  function locationSummaryHtml(items){
+    const locs = [...new Set(items.map(itemLocation).filter(Boolean))].sort(naturalCompare);
+    const hasNone = items.some(i => !itemLocation(i));
+    if(locs.length === 0) return '';
+    return `<div class="order-locs">📍 ${locs.map(escapeHtml).join(' · ')}${hasNone ? ' · (some with no box)' : ''}</div>`;
+  }
+
+  // ---------- orders (owner only) ----------
+  const expandedOrders = {}; // order id -> true while expanded
+  const pendingOrderDeleteConfirm = {}; // order id -> true while awaiting a second confirming tap
+  const pendingCompleteConfirm = {}; // order id -> true while awaiting a second confirming tap
+  const addItemPickerOpen = {}; // order id -> true while the "add item" picker is shown
+
+  function updateOrdersCount(){
+    const el = $('#orders-count');
+    if(!el) return;
+    if(orders.length > 0){ el.style.display = 'inline-block'; el.textContent = orders.length; }
+    else{ el.style.display = 'none'; }
+  }
+
+  function renderOrders(){
+    const root = $('#view-orders');
+    updateOrdersCount();
+    if(!isOwner){
+      root.innerHTML = `<div class="binder-grid"><div class="empty-state">Owner access required.<span class="sub">Sign in with the owner login on the welcome screen.</span></div></div>`;
+      return;
+    }
+    if(orders.length === 0){
+      root.innerHTML = `<div class="binder-grid"><div class="empty-state">No pending orders yet.<span class="sub">Requests from buyers' carts will show up here.</span></div></div>`;
+      return;
+    }
+    const sorted = [...orders].sort((a,b) => compareGroupsForPicking(a.items, a.createdAt, b.items, b.createdAt));
+    root.innerHTML = `<div class="order-list">${sorted.map(orderRowHtml).join('')}</div>`;
+
+    $all('[data-order-toggle]').forEach(el => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.orderToggle;
+        expandedOrders[id] = !expandedOrders[id];
+        renderOrders();
+      });
+    });
+    $all('[data-order-archive]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleArchiveOrderClick(btn.dataset.orderArchive);
+      });
+    });
+    $all('[data-order-complete]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleCompleteOrderClick(btn.dataset.orderComplete);
+      });
+    });
+    $all('[data-remove-item]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const [orderId, listingId] = btn.dataset.removeItem.split('|');
+        removeItemFromOrder(orderId, listingId);
+      });
+    });
+    $all('[data-toggle-add-item]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.toggleAddItem;
+        addItemPickerOpen[id] = !addItemPickerOpen[id];
+        renderOrders();
+      });
+    });
+    $all('[data-add-item-confirm]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const orderId = btn.dataset.addItemConfirm;
+        const select = $(`#add-item-select-${orderId}`);
+        if(select && select.value) addItemToOrder(orderId, select.value);
+      });
+    });
+  }
+
+  function orderRowHtml(o){
+    const expanded = !!expandedOrders[o.id];
+    const date = new Date(o.createdAt);
+    const dateStr = date.toLocaleDateString(undefined, { month:'short', day:'numeric' }) + ' · ' + date.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+    const completed = !!o.completed;
+    const availableToAdd = listings.filter(l => l.status === 'available' && !o.items.some(i => i.listingId === l.id));
+
+    return `
+      <div class="order-card">
+        <div class="order-summary" data-order-toggle="${o.id}">
+          <div>
+            <div class="order-buyer">${escapeHtml(o.buyer)}${completed ? ' <span class="sold-tag">SOLD</span>' : ''}</div>
+            <div class="order-meta">${o.items.length} card${o.items.length !== 1 ? 's' : ''} · $${Number(o.total).toFixed(2)} · ${dateStr}</div>
+            ${locationSummaryHtml(o.items)}
+          </div>
+          <span class="order-pref-badge">${escapeHtml(o.contactPrefLabel || o.contactPref)}</span>
+        </div>
+        ${expanded ? `
+          <div class="order-detail">
+            ${o.items.length === 0 ? `<p class="hint-sub">No items left in this order.</p>` : sortItemsForPicking(o.items).map(item => `
+              <div class="order-item">
+                ${itemPhoto(item) ? `<img src="${itemPhoto(item)}" loading="lazy">` : `<div class="noimg-sm"></div>`}
+                <div class="order-item-info">
+                  <div class="name">${escapeHtml(item.player)}</div>
+                  <div class="sub">${escapeHtml(String(item.year))} ${escapeHtml(item.brand)} #${escapeHtml(item.number)} · ${escapeHtml(item.condition)}${item.numberedTo ? ' · /' + escapeHtml(item.numberedTo) : ''}${item.isAuto ? ' · AUTO' : ''}${item.isMem ? ' · MEM' : ''}</div>
+                  <div class="order-item-loc">📍 ${escapeHtml(itemLocation(item) || 'No box')}</div>
+                </div>
+                <div class="cart-price">$${Number(item.price).toFixed(2)}</div>
+                ${!completed ? `<button class="cart-remove" data-remove-item="${o.id}|${item.listingId}">Remove</button>` : ''}
+              </div>
+            `).join('')}
+
+            ${!completed ? `
+              <button type="button" class="add-item-toggle" data-toggle-add-item="${o.id}">${addItemPickerOpen[o.id] ? 'Cancel' : '+ Add item to this order'}</button>
+              ${addItemPickerOpen[o.id] ? `
+                <div class="add-item-picker">
+                  ${availableToAdd.length === 0
+                    ? `<p class="hint-sub">No other available cards to add.</p>`
+                    : `<select id="add-item-select-${o.id}">
+                         ${availableToAdd.map(l => `<option value="${l.id}">${escapeHtml(String(l.year))} ${escapeHtml(l.brand)} — ${escapeHtml(l.player)} ($${Number(l.price).toFixed(2)})</option>`).join('')}
+                       </select>
+                       <button type="button" class="add-item-confirm-btn" data-add-item-confirm="${o.id}">Add</button>`
+                  }
+                </div>
+              ` : ''}
+            ` : ''}
+
+            <div class="order-contact">Reach ${escapeHtml(o.buyer)} by ${escapeHtml(o.contactPrefLabel || o.contactPref)}: <strong>${escapeHtml(o.contactValue)}</strong></div>
+
+            ${completed
+              ? `<p class="sold-note">✓ Marked sold — these cards were removed from Browse.</p>`
+              : `<button class="complete-btn ${pendingCompleteConfirm[o.id] ? 'confirm-delete' : ''}" data-order-complete="${o.id}">${pendingCompleteConfirm[o.id] ? 'Tap again to confirm' : 'Mark sold — remove from Browse'}</button>`
+            }
+            <button class="archive-btn ${pendingOrderDeleteConfirm[o.id] ? 'confirm-delete' : ''}" data-order-archive="${o.id}">${pendingOrderDeleteConfirm[o.id] ? 'Tap again to archive' : 'Archive order'}</button>
+          </div>
+        ` : ''}
+      </div>`;
+  }
+
+  function handleArchiveOrderClick(id){
+    if(!pendingOrderDeleteConfirm[id]){
+      pendingOrderDeleteConfirm[id] = true;
+      renderOrders();
+      setTimeout(() => { if(pendingOrderDeleteConfirm[id]){ delete pendingOrderDeleteConfirm[id]; renderOrders(); } }, 4000);
+      return;
+    }
+    delete pendingOrderDeleteConfirm[id];
+    archiveOrder(id);
+  }
+
+  async function archiveOrder(id){
+    try{
+      await sbCall(() => sb.from('orders').delete().eq('id', id));
+      orders = orders.filter(o => o.id !== id);
+      delete expandedOrders[id];
+    }catch(e){ recordErr(e); }
+    renderOrders();
+  }
+
+  function handleCompleteOrderClick(id){
+    if(!pendingCompleteConfirm[id]){
+      pendingCompleteConfirm[id] = true;
+      renderOrders();
+      setTimeout(() => { if(pendingCompleteConfirm[id]){ delete pendingCompleteConfirm[id]; renderOrders(); } }, 4000);
+      return;
+    }
+    delete pendingCompleteConfirm[id];
+    completeOrder(id);
+  }
+
+  async function completeOrder(id){
+    const order = orders.find(o => o.id === id);
+    if(!order) return;
+    const idsToRemove = order.items.map(i => i.listingId).filter(Boolean);
+    listings = listings.filter(l => !idsToRemove.includes(l.id));
+    order.completed = true;
+
+    const soldAt = Date.now();
+    const newSold = [];
+    order.items.forEach(item => {
+      newSold.push({
+        id: 'sold_' + soldAt + '_' + Math.random().toString(36).slice(2,7),
+        year: item.year, brand: item.brand, number: item.number, player: item.player,
+        condition: item.condition, price: item.price,
+        isAuto: !!item.isAuto, isMem: !!item.isMem, numberedTo: item.numberedTo || null,
+        buyer: order.buyer, contactPrefLabel: order.contactPrefLabel || order.contactPref,
+        contactValue: order.contactValue, soldAt
+      });
+    });
+    soldHistory.push(...newSold);
+
+    try{
+      for(const lid of idsToRemove){
+        await sbCall(() => sb.from('listings').delete().eq('id', lid));
+      }
+    }catch(e){ recordErr(e); }
+    await saveOrder(order);
+    for(const x of newSold) await saveSold(x);
+    renderBrowse();
+    renderOrders();
+    renderSoldHistory();
+  }
+
+  async function removeItemFromOrder(orderId, listingId){
+    const order = orders.find(o => o.id === orderId);
+    if(!order) return;
+    order.items = order.items.filter(i => i.listingId !== listingId);
+    order.total = order.items.reduce((sum, i) => sum + Number(i.price), 0);
+    // put the card back up for sale in Browse, since it's no longer part of this order
+    const listing = listings.find(l => l.id === listingId);
+    if(listing){
+      listing.status = 'available';
+      delete listing.buyer;
+      delete listing.buyerContact;
+    }
+    await saveOrder(order);
+    if(listing){ try{ await saveListing(listing); }catch(e){ recordErr(e); } }
+    renderBrowse();
+    renderOrders();
+  }
+
+  async function addItemToOrder(orderId, listingId){
+    const order = orders.find(o => o.id === orderId);
+    const listing = listings.find(l => l.id === listingId);
+    if(!order || !listing) return;
+    order.items.push({
+      listingId: listing.id,
+      year: listing.year, brand: listing.brand, number: listing.number, player: listing.player,
+      condition: listing.condition, price: listing.price, seller: listing.seller,
+      photoFront: listing.photoFront || listing.photo || null,
+      isAuto: !!listing.isAuto, isMem: !!listing.isMem, numberedTo: listing.numberedTo || null,
+      location: listing.location || null, listedAt: listing.createdAt || 0
+    });
+    order.total = order.items.reduce((sum, i) => sum + Number(i.price), 0);
+    listing.status = 'pending';
+    listing.buyer = order.buyer;
+    listing.buyerContact = `${order.contactPrefLabel || order.contactPref}: ${order.contactValue}`;
+    addItemPickerOpen[orderId] = false;
+    await saveOrder(order);
+    if(listing){ try{ await saveListing(listing); }catch(e){ recordErr(e); } }
+    renderBrowse();
+    renderOrders();
+  }
+
+  // ---------- sold history (owner only) ----------
+  const pendingSoldDeleteConfirm = {}; // sold entry id -> true while awaiting a second confirming tap
+
+  function renderSoldHistory(){
+    const root = $('#view-sold');
+    if(!root) return;
+    if(!isOwner){
+      root.innerHTML = `<div class="binder-grid"><div class="empty-state">Owner access required.<span class="sub">Sign in with the owner login on the welcome screen.</span></div></div>`;
+      return;
+    }
+    if(soldHistory.length === 0){
+      root.innerHTML = `<div class="binder-grid"><div class="empty-state">No sales yet.<span class="sub">Cards you mark sold from Pending Orders will show up here.</span></div></div>`;
+      return;
+    }
+    const sorted = [...soldHistory].sort((a,b) => b.soldAt - a.soldAt);
+    const total = sorted.reduce((sum, s) => sum + Number(s.price), 0);
+    root.innerHTML = `
+      <div class="sold-summary">${sorted.length} card${sorted.length !== 1 ? 's' : ''} sold · $${total.toFixed(2)} total</div>
+      <div class="order-list">${sorted.map(soldRowHtml).join('')}</div>
+    `;
+    $all('[data-sold-delete]').forEach(btn => {
+      btn.addEventListener('click', () => handleSoldDeleteClick(btn.dataset.soldDelete));
+    });
+  }
+
+  function soldRowHtml(s){
+    const date = new Date(s.soldAt);
+    const dateStr = date.toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }) + ' · ' + date.toLocaleTimeString(undefined, { hour:'numeric', minute:'2-digit' });
+    return `
+      <div class="order-card">
+        <div class="order-summary" style="cursor:default;">
+          <div>
+            <div class="order-buyer">${escapeHtml(s.player)}</div>
+            <div class="order-meta">${escapeHtml(String(s.year))} ${escapeHtml(s.brand)} #${escapeHtml(s.number)} · ${escapeHtml(s.condition)}${s.numberedTo ? ' · /' + escapeHtml(s.numberedTo) : ''}${s.isAuto ? ' · AUTO' : ''}${s.isMem ? ' · MEM' : ''}</div>
+            <div class="order-meta">Sold to ${escapeHtml(s.buyer)} via ${escapeHtml(s.contactPrefLabel || '')} · ${dateStr}</div>
+          </div>
+          <span class="order-pref-badge">$${Number(s.price).toFixed(2)}</span>
+        </div>
+        <div class="order-detail" style="padding-top:0;">
+          <button class="archive-btn ${pendingSoldDeleteConfirm[s.id] ? 'confirm-delete' : ''}" data-sold-delete="${s.id}">${pendingSoldDeleteConfirm[s.id] ? 'Tap again to remove' : 'Remove from history'}</button>
+        </div>
+      </div>`;
+  }
+
+  function handleSoldDeleteClick(id){
+    if(!pendingSoldDeleteConfirm[id]){
+      pendingSoldDeleteConfirm[id] = true;
+      renderSoldHistory();
+      setTimeout(() => { if(pendingSoldDeleteConfirm[id]){ delete pendingSoldDeleteConfirm[id]; renderSoldHistory(); } }, 4000);
+      return;
+    }
+    delete pendingSoldDeleteConfirm[id];
+    soldHistory = soldHistory.filter(s => s.id !== id);
+    sbCall(() => sb.from('sold_history').delete().eq('id', id)).catch(recordErr);
+    renderSoldHistory();
+  }
+
+  // Refresh the cards when someone comes back to the page after a while.
+  document.addEventListener('visibilitychange', async () => {
+    if(document.visibilityState !== 'visible' || !currentUser || !sb) return;
+    if(Date.now() - lastListingsLoadedAt < 120000) return;
+    if(activeTab === 'sell') return; // never disturb a form in progress
+    await loadListings();
+    if(!isOwner) pruneCart();
+    renderBrowse();
+    updateCartCount();
+    if(activeTab === 'cart') renderCart();
+  });
+
+  (async function init(){
+    try{ const saved = localStorage.getItem('binder-name'); if(saved) $('#gate-input').value = saved; }catch(e){ /* optional */ }
+    if(sb){
+      try{
+        const { data } = await sb.auth.getSession();
+        if(data && data.session){
+          isOwner = true;
+          showOwnerTabs();
+          await enterApp();
+          return;
+        }
+      }catch(e){ /* fall through to the welcome screen */ }
+    }
+    $('#gate-input').focus();
+  })();
+})();
+</script>
+</body>
+</html>

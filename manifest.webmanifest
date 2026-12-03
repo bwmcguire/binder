@@ -1,0 +1,9 @@
+{
+  "name": "Binder",
+  "short_name": "Binder",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1B3E33",
+  "theme_color": "#1B3E33",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
